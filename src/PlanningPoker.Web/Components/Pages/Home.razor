@@ -1,8 +1,105 @@
 @page "/"
+@inject TableService Tables
+@inject NavigationManager Navigation
 
 <PageTitle>Planning Poker Table</PageTitle>
 
-<h1>Planning Poker Table</h1>
+<div class="lobby">
+    <header class="lobby-header">
+        <ChipLogo />
+        <div>
+            <h1>Planning Poker Table</h1>
+            <p>Pull up a chair. Estimate together, reveal together.</p>
+        </div>
+    </header>
 
-<p>Pull up a chair. Estimate together, reveal together.</p>
-<p>The lobby arrives in the next step.</p>
+    <div class="lobby-panels">
+        <form class="panel" @onsubmit="OpenTable">
+            <h2>Open a new table</h2>
+
+            <label class="label" for="tableName">Table name</label>
+            <input id="tableName" class="field" @bind="tableName" maxlength="@Table.MaxTableNameLength" autocomplete="off" />
+
+            <span class="label" id="deckLabel">Deck</span>
+            <div class="toggle-group" role="group" aria-labelledby="deckLabel">
+                @foreach (var deck in Decks)
+                {
+                    <button type="button" aria-pressed="@(deckType == deck.Type ? "true" : "false")"
+                            @onclick="() => deckType = deck.Type">@deck.DisplayName @DeckRange(deck)</button>
+                }
+            </div>
+
+            @if (openError is not null)
+            {
+                <p class="form-error" role="alert">@openError</p>
+            }
+
+            <button type="submit" class="btn btn-gold">Open table</button>
+        </form>
+
+        <form class="panel" @onsubmit="JoinTable">
+            <h2>Join a table</h2>
+
+            <label class="label" for="roomCode">Room code</label>
+            <input id="roomCode" class="field room-code" @bind="roomCode" placeholder="e.g. K7QM-2XR"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false" />
+
+            @if (joinError is not null)
+            {
+                <p class="form-error" role="alert">@joinError</p>
+            }
+
+            <button type="submit" class="btn btn-outline">Join with code</button>
+
+            <p class="label invite-hint">Got an invite link instead? Just open it: it takes you straight to the table.</p>
+        </form>
+    </div>
+</div>
+
+@code {
+    private static readonly Deck[] Decks = [Deck.Fibonacci, Deck.TShirt];
+
+    [CascadingParameter]
+    private CurrentPlayer Player { get; set; } = default!;
+
+    private string tableName = "Sprint refinement";
+    private DeckType deckType = DeckType.Fibonacci;
+    private string? roomCode;
+    private string? openError;
+    private string? joinError;
+
+    private static string DeckRange(Deck deck) =>
+        $"{deck.Cards[0].Label}–{deck.Cards.Last(c => !c.IsUnsure).Label}";
+
+    private void OpenTable()
+    {
+        openError = null;
+        try
+        {
+            var code = Tables.Open(tableName, deckType, Player.Id);
+            Navigation.NavigateTo($"/t/{code}");
+        }
+        catch (TableRuleException ex)
+        {
+            openError = ex.Message;
+        }
+    }
+
+    private void JoinTable()
+    {
+        joinError = null;
+        var code = RoomCode.Normalize(roomCode);
+        if (code is null)
+        {
+            joinError = "That doesn't look like a room code. Codes look like K7QM-2XR.";
+        }
+        else if (!Tables.Exists(code))
+        {
+            joinError = "No open table has that code. Tables close after 30 minutes without activity.";
+        }
+        else
+        {
+            Navigation.NavigateTo($"/t/{code}");
+        }
+    }
+}

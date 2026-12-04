@@ -23,7 +23,8 @@ The look is original. Do not copy the branding, logos or artwork of any real cas
 | Runtime | .NET 11 (`net11.0`), pinned by `global.json` | Supported on Azure App Service (Linux and Windows) |
 | UI | Blazor Web App, **Interactive Server** render mode | All UI logic in C#; live updates over the built-in SignalR circuit |
 | Real-time | Blazor Server's SignalR circuit, plus an in-memory table service | No extra hub or client library needed for v1 |
-| Styling | Plain CSS (`wwwroot/app.css` and component-scoped `.razor.css`) | No CSS framework |
+| Styling | Plain CSS (`wwwroot/app.css` and component-scoped `.razor.css`) | No CSS framework; theme colours are CSS variables in `app.css` |
+| Fonts | System font stacks only | Nothing loaded from a font CDN |
 | Tests | xUnit v3 on Microsoft.Testing.Platform | |
 | Hosting | Azure App Service (planned) | |
 
@@ -52,9 +53,10 @@ src/
     Rooms/                      TableService (in-memory tables, locking, watchers, idle cleanup),
                                 TableView/SeatView (what one viewer may see), RoomCode
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
-    Components/Pages/           Routable pages (lobby, join, table)
+    Components/Pages/           Routable pages: Home (lobby, "/") and TablePage ("/t/{code}")
+    Components/Shared/          Reusable pieces: JoinSeat, Avatar, ChipLogo
     Components/Layout/          Layout and the reconnect modal
-    Services/                   Web-only services, such as IdleTableSweeper (background cleanup)
+    Services/                   Web-only code: PlayerCookie, CurrentPlayer, SeatStyle, IdleTableSweeper
     wwwroot/                    Static assets (app.css)
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
@@ -79,6 +81,14 @@ tests/
 - **Components only ever render a `TableView`.** It is built per viewer, hides other players'
   face-down cards before the reveal and never contains player ids. Do not hand `Table` or
   `Seat` to a component.
+- **Who "you" are.** `PlayerCookie` middleware gives each browser a random id in an HttpOnly,
+  SameSite=Lax cookie (`pp_player`, 30 days). `App.razor` reads it during the first request and
+  passes it to `Routes`, which cascades a `CurrentPlayer` to every page. There is no sign-in:
+  a new browser or cleared cookies means a new player. Never put the id in markup or URLs.
+- **Every page is Interactive Server** (set once on `Routes` in `App.razor`). The invite link is
+  simply `/t/{code}`; `TablePage` shows `JoinSeat` until you are seated.
+- **Watch in `OnAfterRender(firstRender)`**, not `OnInitialized`: pages are prerendered first, and
+  a watcher added during prerender would never be disposed. Dispose the watch in `Dispose`.
 - **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
   alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
 - **Limits:** at most `TableService.MaxOpenTables` (1,000) tables, and the `IdleTableSweeper`

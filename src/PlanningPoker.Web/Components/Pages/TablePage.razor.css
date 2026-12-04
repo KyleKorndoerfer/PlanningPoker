@@ -1,0 +1,38 @@
+.narrow {
+    max-width: 520px;
+    margin: 48px auto 0;
+}
+
+h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 32px;
+    color: var(--gold);
+}
+
+p {
+    margin: 0;
+}
+
+.link-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.seat-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.seat-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}

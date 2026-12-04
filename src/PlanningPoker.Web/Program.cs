@@ -26,6 +26,10 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.MapStaticAssets();
+
+// Every page needs to know which player is asking, so issue the player cookie up front.
+app.Use(PlayerCookie.EnsureAsync);
+
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

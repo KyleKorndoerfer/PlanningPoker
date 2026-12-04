@@ -1,0 +1,112 @@
+@page "/t/{Code}"
+@implements IDisposable
+@inject TableService Tables
+@inject NavigationManager Navigation
+
+<PageTitle>@(view?.Name ?? "Table closed") · Planning Poker Table</PageTitle>
+
+@if (view is null)
+{
+    <div class="panel narrow">
+        <h1>This table has closed</h1>
+        <p>Tables close after 30 minutes without activity, or the room code may be mistyped.</p>
+        <a class="btn btn-gold link-button" href="/">Back to the lobby</a>
+    </div>
+}
+else if (!view.YouAreSeated)
+{
+    <JoinSeat View="view" Error="@error" OnSit="Sit" />
+}
+else
+{
+    @* Placeholder until the felt table arrives in step 5: proves seats update live. *@
+    <div class="panel narrow">
+        <h1>@view.Name</h1>
+        <p class="label">Room code <strong>@view.Code</strong> · @view.Deck.DisplayName deck</p>
+        <ul class="seat-list">
+            @foreach (var seat in view.Seats)
+            {
+                <li>
+                    <Avatar Name="@seat.Name" Position="seat.Position" />
+                    <span>@seat.Name@(seat.IsYou ? " (you)" : "")@(seat.IsDealer ? " · dealer" : "")</span>
+                </li>
+            }
+        </ul>
+        <p class="label">The felt table arrives in the next step. Open this link in another browser to watch seats fill in live.</p>
+        <button type="button" class="btn btn-quiet" @onclick="Leave">Leave table</button>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string Code { get; set; } = "";
+
+    [CascadingParameter]
+    private CurrentPlayer Player { get; set; } = default!;
+
+    private string? code;
+    private TableView? view;
+    private string? error;
+    private IDisposable? watch;
+
+    protected override void OnParametersSet()
+    {
+        code = RoomCode.Normalize(Code);
+        view = code is null ? null : Tables.View(code, Player.Id);
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Watch only once the page is interactive. The first, prerendered pass is plain HTML
+        // with no live connection, so a watcher there would never be cleaned up.
+        if (firstRender && view is not null && code is not null)
+        {
+            try
+            {
+                watch = Tables.Watch(code, () => _ = InvokeAsync(Refresh));
+            }
+            catch (TableRuleException)
+            {
+                view = null;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void Refresh()
+    {
+        view = code is null ? null : Tables.View(code, Player.Id);
+        StateHasChanged();
+    }
+
+    private void Sit(string name)
+    {
+        error = null;
+        try
+        {
+            Tables.Sit(code!, Player.Id, name);
+        }
+        catch (TableRuleException ex)
+        {
+            error = ex.Message;
+        }
+
+        Refresh();
+    }
+
+    private void Leave()
+    {
+        try
+        {
+            Tables.Leave(code!, Player.Id);
+        }
+        catch (TableRuleException)
+        {
+            // Already closed: nothing to leave.
+        }
+
+        Navigation.NavigateTo("/");
+    }
+
+    public void Dispose() => watch?.Dispose();
+}

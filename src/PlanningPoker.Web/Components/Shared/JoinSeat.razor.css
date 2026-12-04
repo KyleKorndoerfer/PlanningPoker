@@ -1,0 +1,32 @@
+.join {
+    max-width: 520px;
+    margin: 48px auto 0;
+    gap: 18px;
+}
+
+h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 32px;
+    color: var(--gold);
+}
+
+.player-name {
+    height: 48px;
+    font-size: 18px;
+}
+
+.seated {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+.btn-gold {
+    height: 52px;
+    font-size: 17px;
+}

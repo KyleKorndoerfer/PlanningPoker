@@ -1,0 +1,49 @@
+.lobby {
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+}
+
+.lobby-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 24px;
+}
+
+.lobby-header h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 40px;
+    color: var(--gold);
+}
+
+.lobby-header p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+}
+
+.lobby-panels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+}
+
+.lobby-panels > .panel {
+    flex: 1 1 360px;
+}
+
+.room-code {
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.invite-hint {
+    margin: 0;
+    border-top: 1px solid var(--panel-border);
+    padding-top: 16px;
+}

@@ -21,18 +21,3 @@ p {
     justify-content: center;
     text-decoration: none;
 }
-
-.seat-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.seat-list li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}

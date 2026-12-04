@@ -54,9 +54,11 @@ src/
                                 TableView/SeatView (what one viewer may see), RoomCode
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
     Components/Pages/           Routable pages: Home (lobby, "/") and TablePage ("/t/{code}")
-    Components/Shared/          Reusable pieces: JoinSeat, Avatar, ChipLogo
+    Components/Shared/          PokerTable (header, felt, seats), CenterPot (reveal, results, chips),
+                                PlayerHand, JoinSeat, Avatar, ChipLogo
     Components/Layout/          Layout and the reconnect modal
-    Services/                   Web-only code: PlayerCookie, CurrentPlayer, SeatStyle, IdleTableSweeper
+    Services/                   Web-only code: PlayerCookie, CurrentPlayer, SeatLayout, SeatStyle,
+                                IdleTableSweeper
     wwwroot/                    Static assets (app.css)
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
@@ -89,6 +91,13 @@ tests/
   simply `/t/{code}`; `TablePage` shows `JoinSeat` until you are seated.
 - **Watch in `OnAfterRender(firstRender)`**, not `OnInitialized`: pages are prerendered first, and
   a watcher added during prerender would never be disposed. Dispose the watch in `Dispose`.
+- **`TablePage` owns every action.** Child components (`PokerTable`, `CenterPot`, `PlayerHand`)
+  only raise callbacks; `TablePage.Act` calls `TableService`, shows any `TableRuleException`
+  message, and refreshes. Keep new table actions on that path.
+- **Seat layout** (`SeatLayout`) spreads the seated players evenly around the oval with you at
+  the bottom, clockwise in seat order, so each player sees the table from their own chair.
+- **The only JS interop** is `navigator.clipboard.writeText` for "Copy invite link", called
+  directly through `IJSRuntime`; the link is also shown in a read-only field as a fallback.
 - **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
   alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
 - **Limits:** at most `TableService.MaxOpenTables` (1,000) tables, and the `IdleTableSweeper`

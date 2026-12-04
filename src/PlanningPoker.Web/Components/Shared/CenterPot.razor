@@ -1,0 +1,87 @@
+<div class="pot" aria-live="polite">
+    @if (!View.IsRevealed)
+    {
+        <p class="played">@View.PlayedCount of @View.Seats.Count have played</p>
+        @if (View.YouAreDealer)
+        {
+            <button type="button" class="pill" disabled="@(View.PlayedCount == 0)" @onclick="OnReveal">Reveal cards</button>
+            <p class="hint">You're the dealer. Reveal when everyone's ready.</p>
+        }
+        else
+        {
+            <p class="hint">@(DealerName is null ? "Waiting for the dealer to reveal." : $"Waiting for {DealerName} to reveal.")</p>
+        }
+    }
+    else if (View.Result is { } result)
+    {
+        <div class="stats">
+            <div>
+                <p class="stat-label">@(result.Average is null ? "Most common" : "Average")</p>
+                <p class="stat-value">@StatValue(result)</p>
+            </div>
+            <div>
+                <p class="stat-label">Suggested</p>
+                <p class="stat-value suggested">@(result.Suggested?.Label ?? "–")</p>
+            </div>
+        </div>
+        <p class="verdict">@Verdict(result.Agreement)</p>
+
+        <ul class="chips" aria-label="Cards played">
+            @foreach (var count in result.Counts)
+            {
+                <li>
+                    <span class="visually-hidden">@count.Card.Label: @count.Count @(count.Count == 1 ? "card" : "cards")</span>
+                    <span class="stack" aria-hidden="true">
+                        @for (var i = 0; i < count.Count; i++)
+                        {
+                            <span class="chip" style="background: @SeatStyle.ChipColorFor(IndexOf(count.Card))"></span>
+                        }
+                    </span>
+                    <span class="chip-label" aria-hidden="true">@count.Card.Label</span>
+                </li>
+            }
+        </ul>
+
+        @if (View.YouAreDealer)
+        {
+            <button type="button" class="pill small" @onclick="OnDeal">Deal a new round</button>
+        }
+        else
+        {
+            <p class="hint">@(DealerName is null ? "The dealer" : DealerName) will deal the next round.</p>
+        }
+    }
+
+    @if (Error is not null)
+    {
+        <p class="error" role="alert">@Error</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableView View { get; set; } = default!;
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter] public EventCallback OnReveal { get; set; }
+    [Parameter] public EventCallback OnDeal { get; set; }
+
+    private string? DealerName => View.Seats.FirstOrDefault(s => s.IsDealer)?.Name;
+
+    private int IndexOf(Card card) => View.Deck.Cards.ToList().IndexOf(card);
+
+    private static string StatValue(RoundResult result) =>
+        result.Average is { } average
+            ? average.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)
+            : result.MostCommon?.Label ?? "–";
+
+    private static string Verdict(Agreement agreement) => agreement switch
+    {
+        Agreement.Consensus => "Full consensus. Nice hand!",
+        Agreement.Close => "Close. Quick chat, then lock it in.",
+        Agreement.Wide => "Wide spread. Hear from the high and low cards.",
+        _ => "Only \"?\" cards this round.",
+    };
+}

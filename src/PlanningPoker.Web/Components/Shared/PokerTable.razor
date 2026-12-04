@@ -1,0 +1,92 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<div class="table-page">
+    <header class="table-header">
+        <div class="title">
+            <h1>@View.Name</h1>
+            <p>Room code <strong>@View.Code</strong> · @View.Deck.DisplayName deck</p>
+        </div>
+        <label class="visually-hidden" for="inviteLink">Invite link</label>
+        <input id="inviteLink" class="invite-link" readonly value="@InviteLink" />
+        <button type="button" class="btn btn-outline small" @onclick="CopyInviteLink">@copyLabel</button>
+        <button type="button" class="btn btn-quiet small" @onclick="OnLeave">Leave table</button>
+    </header>
+
+    <div class="felt-area">
+        <div class="rail" aria-hidden="true"></div>
+        <div class="felt-line" aria-hidden="true"></div>
+
+        <CenterPot View="View" Error="@Error" OnReveal="OnReveal" OnDeal="OnDeal" />
+
+        <ul class="seats" aria-label="Players at the table">
+            @foreach (var placed in SeatLayout.Place(View.Seats))
+            {
+                var seat = placed.Seat;
+                <li @key="seat.Position">
+                    <div class="seat-card" style="left: @placed.CardLeft; top: @placed.CardTop">
+                        @if (seat.Card is not null)
+                        {
+                            <span class="card face @(seat.IsYou && !View.IsRevealed ? "yours" : "")">@seat.Card.Label</span>
+                        }
+                        else if (seat.HasPlayed)
+                        {
+                            <span class="card back" role="img" aria-label="Card played face down"></span>
+                        }
+                        else
+                        {
+                            <span class="card empty">@(View.IsRevealed ? "sat out" : "thinking…")</span>
+                        }
+                    </div>
+                    <div class="seat-player" style="left: @placed.AvatarLeft; top: @placed.AvatarTop">
+                        <span class="seat-avatar @(seat.IsYou ? "you" : "")" style="background: @SeatStyle.ColorFor(seat.Position)" aria-hidden="true">@SeatStyle.Initials(seat.Name)</span>
+                        <span class="seat-name">@seat.Name@(seat.IsYou ? " (you)" : "")</span>
+                        @if (seat.IsDealer)
+                        {
+                            <span class="dealer-button" title="Dealer" aria-hidden="true">D</span>
+                            <span class="visually-hidden">, dealer</span>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <PlayerHand View="View" OnPlay="OnPlay" OnTakeBack="OnTakeBack" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableView View { get; set; } = default!;
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter] public EventCallback<string> OnPlay { get; set; }
+    [Parameter] public EventCallback OnTakeBack { get; set; }
+    [Parameter] public EventCallback OnReveal { get; set; }
+    [Parameter] public EventCallback OnDeal { get; set; }
+    [Parameter] public EventCallback OnLeave { get; set; }
+
+    private string copyLabel = "Copy invite link";
+
+    private string InviteLink => Navigation.ToAbsoluteUri($"/t/{View.Code}").ToString();
+
+    private async Task CopyInviteLink()
+    {
+        // Calls the browser's built-in clipboard API directly; no script file needed.
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", InviteLink);
+            copyLabel = "Link copied";
+        }
+        catch (JSException)
+        {
+            copyLabel = "Select the link to copy";
+        }
+
+        StateHasChanged();
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        copyLabel = "Copy invite link";
+    }
+}

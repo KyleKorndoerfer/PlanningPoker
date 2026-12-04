@@ -12,6 +12,15 @@ public static class SeatStyle
 
     public static string ColorFor(int position) => Colors[position % Colors.Length];
 
+    // Chip colours, one per card in deck order. Dashed white edges keep them distinct.
+    private static readonly string[] Chips =
+    [
+        "#b91c1c", "#1d4ed8", "#15803d", "#7c3aed", "#c2410c",
+        "#0f766e", "#be185d", "#a16207", "#475569",
+    ];
+
+    public static string ChipColorFor(int cardIndex) => Chips[cardIndex % Chips.Length];
+
     public static string Initials(string name)
     {
         var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

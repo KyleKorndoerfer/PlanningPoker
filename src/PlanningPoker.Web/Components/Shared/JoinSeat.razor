@@ -13,7 +13,7 @@
     <h1>Take a seat at @View.Code</h1>
 
     <label class="label" for="playerName">Your name (shown on your seat)</label>
-    <input id="playerName" class="field player-name" @bind="name" @bind:event="oninput"
+    <input id="playerName" class="field player-name" @bind="name"
            maxlength="@Table.MaxNameLength" placeholder="e.g. Kyle" autocomplete="nickname" />
 
     @if (View.Seats.Count > 0)
@@ -32,7 +32,7 @@
         <p class="form-error" role="alert">@Error</p>
     }
 
-    <button type="submit" class="btn btn-gold" disabled="@(IsFull || string.IsNullOrWhiteSpace(name))">
+    <button type="submit" class="btn btn-gold" disabled="@IsFull">
         @(IsFull ? "Table is full" : "Sit down")
     </button>
 </form>

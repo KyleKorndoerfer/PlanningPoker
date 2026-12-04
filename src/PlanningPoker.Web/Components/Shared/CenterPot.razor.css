@@ -1,0 +1,129 @@
+.pot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(360px, 60%);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    z-index: 1;
+}
+
+p {
+    margin: 0;
+}
+
+.played {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #cfe6d8;
+}
+
+.hint {
+    font-size: 13px;
+    color: #cfe6d8;
+}
+
+.pill {
+    height: 52px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 26px;
+    background: var(--gold);
+    color: var(--gold-ink);
+    font: 700 17px var(--font-body);
+    cursor: pointer;
+    box-shadow: 0 4px 0 var(--gold-shadow);
+}
+
+.pill:disabled {
+    background: #6b6250;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.pill.small {
+    height: 44px;
+    font-size: 15px;
+}
+
+.stats {
+    display: flex;
+    gap: 22px;
+    align-items: flex-end;
+}
+
+.stat-label {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #cfe6d8;
+}
+
+.stat-value {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 1;
+    color: var(--gold-light);
+}
+
+.stat-value.suggested {
+    color: #fff;
+}
+
+.verdict {
+    font-size: 13px;
+    color: #fff;
+    background: rgba(0, 0, 0, .3);
+    padding: 4px 10px;
+    border-radius: 12px;
+}
+
+.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+    min-height: 52px;
+}
+
+.chips li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+.chip {
+    display: block;
+    width: 30px;
+    height: 10px;
+    margin-top: -3px;
+    border-radius: 50%;
+    border: 3px dashed rgba(255, 255, 255, .75);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .45);
+}
+
+.chip-label {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.error {
+    color: var(--error);
+    background: rgba(0, 0, 0, .45);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+}

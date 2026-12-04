@@ -1,0 +1,229 @@
+.table-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* ---------- Header ---------- */
+
+.table-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    border-bottom: 1px solid var(--panel-border);
+    padding-bottom: 14px;
+}
+
+.title {
+    flex: 1 1 260px;
+}
+
+.title h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 28px;
+    color: var(--gold);
+}
+
+.title p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.title strong {
+    color: var(--text);
+    letter-spacing: 1px;
+}
+
+.invite-link {
+    flex: 0 1 360px;
+    min-width: 0;
+    height: 44px;
+    font: 13px ui-monospace, Menlo, Consolas, monospace;
+    color: var(--text-muted);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 0 12px;
+}
+
+.small {
+    height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* ---------- Felt ---------- */
+
+.felt-area {
+    position: relative;
+    width: 100%;
+    height: 560px;
+    margin-top: 40px;
+}
+
+.rail {
+    position: absolute;
+    inset: 50px 70px;
+    border-radius: 50%;
+    border: 20px solid #4a2a17;
+    background: radial-gradient(ellipse at center, #1d6b4a 0%, #13523a 55%, #0d3f2c 100%);
+    box-shadow: inset 0 0 60px rgba(0, 0, 0, .55), 0 0 0 4px #2e190c, 0 20px 50px rgba(0, 0, 0, .6);
+}
+
+.felt-line {
+    position: absolute;
+    inset: 80px 100px;
+    border-radius: 50%;
+    border: 2px solid rgba(232, 200, 114, .35);
+}
+
+/* ---------- Seats ---------- */
+
+.seats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.seat-card,
+.seat-player {
+    position: absolute;
+    transform: translate(-50%, -50%);
+}
+
+.seat-player {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 120px;
+}
+
+.seat-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid var(--text);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .6);
+}
+
+.seat-avatar.you {
+    border-color: var(--gold);
+}
+
+.seat-name {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    background: rgba(11, 26, 20, .85);
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.dealer-button {
+    position: absolute;
+    top: -4px;
+    right: 28px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--text);
+    color: var(--gold-ink);
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, .5);
+}
+
+.card {
+    width: 46px;
+    height: 66px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card.back {
+    border: 2px solid var(--text);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, .5);
+    background-color: var(--burgundy);
+    background-image:
+        repeating-linear-gradient(45deg, rgba(232, 200, 114, .35) 0 2px, transparent 2px 8px),
+        repeating-linear-gradient(-45deg, rgba(232, 200, 114, .35) 0 2px, transparent 2px 8px);
+}
+
+.card.face {
+    background: #fbf8f0;
+    color: var(--burgundy);
+    border: 2px solid var(--gold);
+    font-weight: 700;
+    font-size: 18px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, .5);
+}
+
+/* Your own face-down card: shown to you, tilted, so you remember what you played. */
+.card.face.yours {
+    opacity: .85;
+    transform: rotate(-6deg);
+}
+
+.card.empty {
+    border: 2px dashed rgba(243, 239, 228, .45);
+    font-size: 10px;
+    color: #cfe6d8;
+    text-align: center;
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 700px) {
+    .felt-area {
+        height: 460px;
+    }
+
+    .rail {
+        inset: 40px 24px;
+        border-width: 12px;
+    }
+
+    .felt-line {
+        inset: 60px 44px;
+    }
+
+    .seat-player {
+        width: 84px;
+    }
+
+    .seat-avatar {
+        width: 38px;
+        height: 38px;
+        font-size: 13px;
+    }
+
+    .seat-name {
+        max-width: 84px;
+        font-size: 12px;
+    }
+
+    .dealer-button {
+        right: 12px;
+    }
+}

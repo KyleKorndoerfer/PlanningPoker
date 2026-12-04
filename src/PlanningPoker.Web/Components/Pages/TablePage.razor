@@ -19,22 +19,12 @@ else if (!view.YouAreSeated)
 }
 else
 {
-    @* Placeholder until the felt table arrives in step 5: proves seats update live. *@
-    <div class="panel narrow">
-        <h1>@view.Name</h1>
-        <p class="label">Room code <strong>@view.Code</strong> · @view.Deck.DisplayName deck</p>
-        <ul class="seat-list">
-            @foreach (var seat in view.Seats)
-            {
-                <li>
-                    <Avatar Name="@seat.Name" Position="seat.Position" />
-                    <span>@seat.Name@(seat.IsYou ? " (you)" : "")@(seat.IsDealer ? " · dealer" : "")</span>
-                </li>
-            }
-        </ul>
-        <p class="label">The felt table arrives in the next step. Open this link in another browser to watch seats fill in live.</p>
-        <button type="button" class="btn btn-quiet" @onclick="Leave">Leave table</button>
-    </div>
+    <PokerTable View="view" Error="@error"
+                OnPlay="label => Act(() => Tables.Play(code!, Player.Id, label))"
+                OnTakeBack="() => Act(() => Tables.TakeBack(code!, Player.Id))"
+                OnReveal="() => Act(() => Tables.Reveal(code!, Player.Id))"
+                OnDeal="() => Act(() => Tables.DealNewRound(code!, Player.Id))"
+                OnLeave="Leave" />
 }
 
 @code {
@@ -79,12 +69,18 @@ else
         StateHasChanged();
     }
 
-    private void Sit(string name)
+    private void Sit(string name) => Act(() => Tables.Sit(code!, Player.Id, name));
+
+    /// <summary>
+    /// Runs one table action. A broken rule shows its message instead of crashing the page;
+    /// our own view refreshes through the watcher like everyone else's, plus once here.
+    /// </summary>
+    private void Act(Action action)
     {
         error = null;
         try
         {
-            Tables.Sit(code!, Player.Id, name);
+            action();
         }
         catch (TableRuleException ex)
         {

@@ -1,0 +1,27 @@
+<section class="hand" aria-label="Your hand">
+    <p class="hint">@Hint</p>
+    <div class="cards @(View.IsRevealed ? "dimmed" : "")">
+        @foreach (var card in View.Deck.Cards)
+        {
+            var picked = View.YourCard == card;
+            <button type="button" class="hand-card @(picked ? "picked" : "")" aria-pressed="@(picked ? "true" : "false")"
+                    disabled="@View.IsRevealed" @onclick="() => Toggle(card, picked)">@card.Label</button>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public TableView View { get; set; } = default!;
+
+    [Parameter] public EventCallback<string> OnPlay { get; set; }
+    [Parameter] public EventCallback OnTakeBack { get; set; }
+
+    private string Hint =>
+        View.IsRevealed && View.YouAreDealer ? "Cards are face up. Deal a new round when the table is ready."
+        : View.IsRevealed ? "Cards are face up. Wait for the dealer to deal a new round."
+        : View.YourCard is null ? "Pick a card to play it face down."
+        : "Card played. Click it again to take it back, or pick another.";
+
+    private Task Toggle(Card card, bool picked) => picked ? OnTakeBack.InvokeAsync() : OnPlay.InvokeAsync(card.Label);
+}

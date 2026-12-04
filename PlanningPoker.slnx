@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PlanningPoker.Core/PlanningPoker.Core.csproj" />
+    <Project Path="src/PlanningPoker.Web/PlanningPoker.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PlanningPoker.Core.Tests/PlanningPoker.Core.Tests.csproj" />
+  </Folder>
+</Solution>

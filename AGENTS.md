@@ -1,0 +1,105 @@
+# AGENTS.md
+
+Guide for anyone, human or AI, working in this repository. Read it before changing code.
+
+## What this is
+
+A planning poker website that looks and feels like a casino card table. Someone opens a
+table and picks a deck (Fibonacci 0–21 or T-shirt XS–XL). Others join by room code or
+invite link, enter a name, and take one of six seats. Everyone plays a card face down;
+the dealer reveals, the table shows the average (or most common size), a suggested
+estimate and a chip stack per value, and then deals a new round.
+
+It is a generic estimation session: there is no story text, ticket link or hand number.
+
+The approved clickable mockup is the visual reference for screens and styling:
+https://claude.ai/artifact/LixFau7VjJyfyagcw1Umnx
+The look is original. Do not copy the branding, logos or artwork of any real casino or game.
+
+## Stack
+
+| Concern | Choice | Why |
+| --- | --- | --- |
+| Runtime | .NET 11 (`net11.0`), pinned by `global.json` | Supported on Azure App Service (Linux and Windows) |
+| UI | Blazor Web App, **Interactive Server** render mode | All UI logic in C#; live updates over the built-in SignalR circuit |
+| Real-time | Blazor Server's SignalR circuit, plus an in-memory table service | No extra hub or client library needed for v1 |
+| Styling | Plain CSS (`wwwroot/app.css` and component-scoped `.razor.css`) | No CSS framework |
+| Tests | xUnit v3 on Microsoft.Testing.Platform | |
+| Hosting | Azure App Service (planned) | |
+
+### Dependency rules
+
+- **No npm, no JavaScript frameworks, no CSS frameworks, no CDN scripts.** The only
+  JavaScript is what the Blazor framework ships, plus the template's `ReconnectModal.razor.js`.
+  If a feature truly needs JS interop, keep it to a small file in this repo and say why in the PR.
+- Every NuGet version lives in `Directory.Packages.props` (central package management).
+  Add a package only when the framework cannot reasonably do the job, and explain it in the PR.
+- `NuGetAudit` is on for direct and transitive packages and warnings are errors, so a
+  package with a known vulnerability fails the build.
+
+## Repository layout
+
+```
+PlanningPoker.slnx              Solution (new XML format)
+global.json                     Pins the SDK and selects Microsoft.Testing.Platform for dotnet test
+Directory.Build.props           Shared settings: target framework, nullable, analyzers, warnings as errors
+Directory.Packages.props        All NuGet package versions
+.editorconfig                   Code style
+src/
+  PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
+    Decks/                      Deck, Card, DeckType
+  PlanningPoker.Web/            Blazor Web App (Interactive Server)
+    Components/Pages/           Routable pages (lobby, join, table)
+    Components/Layout/          Layout and the reconnect modal
+    wwwroot/                    Static assets (app.css)
+tests/
+  PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
+```
+
+## Architecture
+
+- **Core holds the rules.** Anything that can be decided without a browser (which cards a
+  deck has, who may reveal, how the average and suggestion are worked out, seat limits)
+  belongs in `PlanningPoker.Core` and gets unit tests there. Razor components stay thin:
+  they render state and forward clicks.
+- **Web holds the wiring.** The web project registers Core services, hosts the pages and
+  pushes table changes to every seated player's circuit.
+- **State is in memory (v1).** Tables live in a singleton service in the web app's process.
+  That means one App Service instance; tables vanish on restart. Scaling out later would
+  need a backplane (for example Azure SignalR Service) and shared state; that is a separate decision.
+
+## Build, run and test
+
+Prerequisite: the .NET 11 SDK (`dotnet --version` should print 11.0.x).
+
+```bash
+dotnet build                                   # whole solution; warnings fail the build
+dotnet test                                    # all tests
+dotnet run --project src/PlanningPoker.Web     # http://localhost:5066 and https://localhost:7085
+dotnet watch --project src/PlanningPoker.Web   # same, with hot reload
+```
+
+To trust the local HTTPS certificate once per machine: `dotnet dev-certs https --trust`.
+
+Before you call a change done, `dotnet build` and `dotnet test` must both pass with no warnings.
+
+## Conventions
+
+- C#: file-scoped namespaces, nullable enabled, `var` when the type is obvious,
+  `sealed` classes and `record`s by default. Namespaces follow folders.
+- Public members in Core get a short `///` summary when the name alone does not say it.
+- Tests: one test class per production class, in the matching folder. Name tests as
+  sentences with underscores (`Find_ignores_case`). Arrange, act, assert, separated by blank lines.
+- Razor: one component per file. Put styles in a `.razor.css` next to the component;
+  only truly global styles go in `wwwroot/app.css`.
+- Accessibility: real `<button>`, `<a>`, `<label>`/`<input>` elements; visible focus;
+  text contrast of at least 4.5:1 on the felt and panels.
+- Keep commits small and focused, one step of the plan at a time.
+
+## Working agreements for AI agents
+
+- Work in small, reviewable steps and explain each one.
+- **Ask the owner before** committing, pushing, opening pull requests, adding NuGet packages,
+  or touching anything in Azure (resources, deployments, secrets, settings).
+- Never commit secrets. Configuration that differs per environment goes in App Service
+  settings or user secrets, not in `appsettings.json`.

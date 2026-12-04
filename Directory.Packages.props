@@ -1,0 +1,9 @@
+<Project>
+  <!-- Central package management: every NuGet version lives here, so the whole dependency list is reviewable in one file. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+</Project>

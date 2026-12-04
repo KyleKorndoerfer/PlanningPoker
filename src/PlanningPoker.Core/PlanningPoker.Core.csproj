@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain logic only: no ASP.NET, no Blazor, no I/O. Keep it that way so it stays easy to unit test. -->
+
+</Project>

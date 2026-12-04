@@ -6,7 +6,7 @@ Guide for anyone, human or AI, working in this repository. Read it before changi
 
 A planning poker website that looks and feels like a casino card table. Someone opens a
 table and picks a deck (Fibonacci 0–21 or T-shirt XS–XL). Others join by room code or
-invite link, enter a name, and take one of six seats. Everyone plays a card face down;
+invite link, enter a name, and take a seat (up to 12). Everyone plays a card face down;
 the dealer reveals, the table shows the average (or most common size), a suggested
 estimate and a chip stack per value, and then deals a new round.
 
@@ -48,6 +48,7 @@ Directory.Packages.props        All NuGet package versions
 src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
     Decks/                      Deck, Card, DeckType
+    Tables/                     Table (seats, dealer, play, reveal, deal), RoundResult, TableRuleException
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
     Components/Pages/           Routable pages (lobby, join, table)
     Components/Layout/          Layout and the reconnect modal
@@ -67,6 +68,20 @@ tests/
 - **State is in memory (v1).** Tables live in a singleton service in the web app's process.
   That means one App Service instance; tables vanish on restart. Scaling out later would
   need a backplane (for example Azure SignalR Service) and shared state; that is a separate decision.
+
+## Table rules (as implemented in Core)
+
+- Up to 12 seats (`Table.MaxSeats`), spaced evenly around the table by the UI. A new player takes the lowest free seat; sitting again with the same player id renames them.
+  Names are trimmed and 1 to 24 characters.
+- Whoever opens the table is the dealer. Only the dealer can reveal and deal a new round.
+  If the dealer leaves, the next seated player clockwise becomes dealer.
+- Players can play, change or take back a card until the reveal. Reveal needs at least one card.
+- "?" means "not sure". It shows in the chip counts but never counts toward results.
+- Fibonacci: average of the counted cards; the suggestion is the deck card nearest the average,
+  rounding up on a tie. T-shirt: no average; the suggestion is the most common size, larger size on a tie.
+- Agreement is measured in deck steps: same card = consensus, neighbouring cards = close, more = wide.
+- Rule violations throw `TableRuleException` with a message that is safe to show to players.
+- `Table` is not thread-safe. The service that owns tables must serialize calls per table.
 
 ## Build, run and test
 

@@ -1,0 +1,216 @@
+using PlanningPoker.Core.Decks;
+
+namespace PlanningPoker.Core.Tables;
+
+/// <summary>
+/// One planning poker table: up to <see cref="MaxSeats"/> seats, one deck, one round at a time.
+/// </summary>
+/// <remarks>
+/// Not thread-safe. Several players' circuits will call into the same table at once, so the
+/// service that owns tables must serialize access (for example with a lock per table).
+/// </remarks>
+public sealed class Table
+{
+    /// <summary>
+    /// Guards against a leaked or mistyped invite link filling the room. The UI spaces seats
+    /// evenly around the table for however many players are seated, so this is a soft cap.
+    /// </summary>
+    public const int MaxSeats = 12;
+    public const int MaxNameLength = 24;
+
+    private readonly Seat?[] _seats = new Seat?[MaxSeats];
+    private readonly Dictionary<Guid, Card> _played = [];
+
+    private Table(string code, string name, Deck deck, Guid dealerId)
+    {
+        Code = code;
+        Name = name;
+        Deck = deck;
+        DealerId = dealerId;
+    }
+
+    /// <summary>The short code people type to join, such as FELT-7Q2.</summary>
+    public string Code { get; }
+
+    public string Name { get; }
+
+    public Deck Deck { get; }
+
+    /// <summary>The player who controls the reveal and the next deal. Passes on if they leave.</summary>
+    public Guid DealerId { get; private set; }
+
+    public bool IsRevealed { get; private set; }
+
+    /// <summary>Set when the dealer reveals; cleared when a new round is dealt.</summary>
+    public RoundResult? Result { get; private set; }
+
+    /// <summary>Occupied seats, in seat order.</summary>
+    public IReadOnlyList<Seat> Seats => _seats.OfType<Seat>().ToList();
+
+    public bool IsFull => _seats.All(s => s is not null);
+
+    /// <summary>Opens a new table. The dealer is not seated yet; they still need to enter a name and sit.</summary>
+    public static Table Open(string code, string name, DeckType deckType, Guid dealerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        return new Table(code.Trim().ToUpperInvariant(), name.Trim(), Deck.For(deckType), dealerId);
+    }
+
+    public bool IsDealer(Guid playerId) => playerId == DealerId;
+
+    public bool IsSeated(Guid playerId) => FindSeat(playerId) is not null;
+
+    public bool HasPlayed(Guid playerId) => _played.ContainsKey(playerId);
+
+    /// <summary>
+    /// The card a player has played this round. Before the reveal, only show this to the player
+    /// themself: everyone else should see a face-down card.
+    /// </summary>
+    public Card? PlayedCard(Guid playerId) => _played.GetValueOrDefault(playerId);
+
+    public int PlayedCount => _played.Count;
+
+    /// <summary>
+    /// Seats a player in the lowest free seat, or renames them if they are already seated.
+    /// </summary>
+    public Seat Sit(Guid playerId, string name)
+    {
+        var cleanName = CleanName(name);
+
+        var existing = FindSeat(playerId);
+        if (existing is not null)
+        {
+            var renamed = existing with { Name = cleanName };
+            _seats[existing.Position] = renamed;
+            return renamed;
+        }
+
+        var free = Array.IndexOf(_seats, null);
+        if (free < 0)
+        {
+            throw new TableRuleException($"All {MaxSeats} seats at this table are taken.");
+        }
+
+        var seat = new Seat(free, playerId, cleanName);
+        _seats[free] = seat;
+        return seat;
+    }
+
+    /// <summary>
+    /// Removes a player and any card they played. If the dealer leaves, the next seated player
+    /// clockwise becomes the dealer.
+    /// </summary>
+    public void Leave(Guid playerId)
+    {
+        var seat = FindSeat(playerId);
+        if (seat is null)
+        {
+            return;
+        }
+
+        _seats[seat.Position] = null;
+        _played.Remove(playerId);
+
+        if (IsDealer(playerId))
+        {
+            var next = Enumerable.Range(1, MaxSeats)
+                .Select(offset => _seats[(seat.Position + offset) % MaxSeats])
+                .FirstOrDefault(s => s is not null);
+            if (next is not null)
+            {
+                DealerId = next.PlayerId;
+            }
+        }
+    }
+
+    /// <summary>Plays a card face down, replacing any card the player already played this round.</summary>
+    public void Play(Guid playerId, string cardLabel)
+    {
+        RequireSeated(playerId);
+        if (IsRevealed)
+        {
+            throw new TableRuleException("Cards are already face up. Wait for the dealer to deal a new round.");
+        }
+
+        var card = Deck.Find(cardLabel)
+            ?? throw new TableRuleException($"'{cardLabel}' is not a card in the {Deck.DisplayName} deck.");
+        _played[playerId] = card;
+    }
+
+    /// <summary>Takes back a face-down card. Does nothing if the player has not played.</summary>
+    public void TakeBack(Guid playerId)
+    {
+        RequireSeated(playerId);
+        if (IsRevealed)
+        {
+            throw new TableRuleException("Cards are already face up and can't be taken back.");
+        }
+
+        _played.Remove(playerId);
+    }
+
+    /// <summary>Turns every played card face up and works out the result. Dealer only.</summary>
+    public RoundResult Reveal(Guid playerId)
+    {
+        RequireDealer(playerId, "reveal the cards");
+        if (IsRevealed)
+        {
+            return Result!;
+        }
+
+        if (_played.Count == 0)
+        {
+            throw new TableRuleException("Nobody has played a card yet.");
+        }
+
+        IsRevealed = true;
+        Result = RoundResult.Calculate(Deck, _played.Values);
+        return Result;
+    }
+
+    /// <summary>Clears every card and starts the next round face down. Dealer only.</summary>
+    public void DealNewRound(Guid playerId)
+    {
+        RequireDealer(playerId, "deal a new round");
+
+        _played.Clear();
+        IsRevealed = false;
+        Result = null;
+    }
+
+    private Seat? FindSeat(Guid playerId) => _seats.FirstOrDefault(s => s?.PlayerId == playerId);
+
+    private void RequireSeated(Guid playerId)
+    {
+        if (!IsSeated(playerId))
+        {
+            throw new TableRuleException("Take a seat before playing a card.");
+        }
+    }
+
+    private void RequireDealer(Guid playerId, string action)
+    {
+        if (!IsDealer(playerId))
+        {
+            throw new TableRuleException($"Only the dealer can {action}.");
+        }
+    }
+
+    private static string CleanName(string name)
+    {
+        var clean = name?.Trim() ?? string.Empty;
+        if (clean.Length == 0)
+        {
+            throw new TableRuleException("Enter a name to show on your seat.");
+        }
+
+        if (clean.Length > MaxNameLength)
+        {
+            throw new TableRuleException($"Names can be at most {MaxNameLength} characters.");
+        }
+
+        return clean;
+    }
+}

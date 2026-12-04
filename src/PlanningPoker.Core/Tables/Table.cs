@@ -17,6 +17,7 @@ public sealed class Table
     /// </summary>
     public const int MaxSeats = 12;
     public const int MaxNameLength = 24;
+    public const int MaxTableNameLength = 40;
 
     private readonly Seat?[] _seats = new Seat?[MaxSeats];
     private readonly Dictionary<Guid, Card> _played = [];
@@ -29,7 +30,7 @@ public sealed class Table
         DealerId = dealerId;
     }
 
-    /// <summary>The short code people type to join, such as FELT-7Q2.</summary>
+    /// <summary>The short code people type to join, such as K7QM-2XR. See <see cref="Rooms.RoomCode"/>.</summary>
     public string Code { get; }
 
     public string Name { get; }
@@ -53,9 +54,19 @@ public sealed class Table
     public static Table Open(string code, string name, DeckType deckType, Guid dealerId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        return new Table(code.Trim().ToUpperInvariant(), name.Trim(), Deck.For(deckType), dealerId);
+        var cleanName = name?.Trim() ?? string.Empty;
+        if (cleanName.Length == 0)
+        {
+            throw new TableRuleException("Give the table a name.");
+        }
+
+        if (cleanName.Length > MaxTableNameLength)
+        {
+            throw new TableRuleException($"Table names can be at most {MaxTableNameLength} characters.");
+        }
+
+        return new Table(code.Trim().ToUpperInvariant(), cleanName, Deck.For(deckType), dealerId);
     }
 
     public bool IsDealer(Guid playerId) => playerId == DealerId;

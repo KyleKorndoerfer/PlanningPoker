@@ -1,10 +1,17 @@
+using PlanningPoker.Core.Rooms;
 using PlanningPoker.Web.Components;
+using PlanningPoker.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Tables live in memory, shared by every player's circuit.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TableService>();
+builder.Services.AddHostedService<IdleTableSweeper>();
 
 var app = builder.Build();
 

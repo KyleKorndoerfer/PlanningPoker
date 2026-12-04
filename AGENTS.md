@@ -49,9 +49,12 @@ src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
     Decks/                      Deck, Card, DeckType
     Tables/                     Table (seats, dealer, play, reveal, deal), RoundResult, TableRuleException
+    Rooms/                      TableService (in-memory tables, locking, watchers, idle cleanup),
+                                TableView/SeatView (what one viewer may see), RoomCode
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
     Components/Pages/           Routable pages (lobby, join, table)
     Components/Layout/          Layout and the reconnect modal
+    Services/                   Web-only services, such as IdleTableSweeper (background cleanup)
     wwwroot/                    Static assets (app.css)
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
@@ -65,9 +68,21 @@ tests/
   they render state and forward clicks.
 - **Web holds the wiring.** The web project registers Core services, hosts the pages and
   pushes table changes to every seated player's circuit.
-- **State is in memory (v1).** Tables live in a singleton service in the web app's process.
+- **State is in memory (v1).** Tables live in the `TableService` singleton in the web app's process.
   That means one App Service instance; tables vanish on restart. Scaling out later would
   need a backplane (for example Azure SignalR Service) and shared state; that is a separate decision.
+- **How a change reaches every player.** A component calls a `TableService` method (for
+  example `Play`). The service takes that table's lock, applies the rule on `Table`, bumps
+  the table's version, releases the lock and then calls every watcher. Each watching
+  component re-reads its `TableView` and calls `InvokeAsync(StateHasChanged)`, and Blazor
+  pushes the new HTML diff down that player's SignalR circuit.
+- **Components only ever render a `TableView`.** It is built per viewer, hides other players'
+  face-down cards before the reveal and never contains player ids. Do not hand `Table` or
+  `Seat` to a component.
+- **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
+  alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
+- **Limits:** at most `TableService.MaxOpenTables` (1,000) tables, and the `IdleTableSweeper`
+  closes tables idle for `Tables:IdleTimeout` (30 minutes, checked every minute; set in `appsettings.json`).
 
 ## Table rules (as implemented in Core)
 

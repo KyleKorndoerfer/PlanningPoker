@@ -28,6 +28,15 @@ public class TableTests
         Assert.Empty(table.Seats);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("A table name that goes on and on and on and on")]
+    public void Open_refuses_blank_or_long_table_names(string name)
+    {
+        Assert.Throws<TableRuleException>(() => Table.Open("FELT-7Q2", name, DeckType.Fibonacci, Dealer));
+    }
+
     [Fact]
     public void Sit_takes_the_lowest_free_seat()
     {

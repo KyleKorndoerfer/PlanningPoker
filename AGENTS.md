@@ -180,6 +180,8 @@ Before you call a change done, `dotnet build` and `dotnet test` must both pass w
   `skip-changelog` leaves a change out. Publishing the draft (which creates the tag) is done by hand.
 - **Dependabot** (`dependabot.yml`) opens weekly pull requests on Mondays for GitHub Actions,
   NuGet packages (minor and patch grouped) and the SDK in `global.json`, labelled `dependencies`.
+- Branch names, pull request titles and labels that drive the release notes are described in
+  [CONTRIBUTING.md](CONTRIBUTING.md#how-release-notes-work).
 - Actions are pinned to full commit SHAs with the version in a comment. Update the SHA and the comment together.
 - Workflows get read-only permissions by default; a job asks for more only when it needs it.
 

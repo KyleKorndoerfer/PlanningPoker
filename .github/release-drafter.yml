@@ -1,0 +1,82 @@
+# Release Drafter configuration (used by .github/workflows/release-drafter.yml).
+# Labels on merged pull requests decide which section a change lands in and how much the
+# next version number goes up. The autolabeler below adds most labels automatically.
+
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+
+categories:
+  - title: '🚀 Features'
+    semver-increment: minor
+    when:
+      labels: ['feature', 'enhancement']
+  - title: '🐛 Bug fixes'
+    when:
+      labels: ['fix', 'bugfix', 'bug']
+  - title: '🏗️ Infrastructure'
+    when:
+      label: 'infrastructure'
+  - title: '📝 Documentation'
+    when:
+      label: 'documentation'
+  - title: '⬆️ Dependencies'
+    collapse-after: 3
+    when:
+      label: 'dependencies'
+  - title: '🧰 Maintenance'
+    when:
+      label: 'chore'
+  - type: 'pre-exclude'
+    when:
+      label: 'skip-changelog'
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      label: 'major'
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      label: 'minor'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
+
+change-template: '- $TITLE (#$NUMBER) $AUTHORS'
+# Escape characters that would otherwise turn titles into mentions or markup.
+change-title-escapes: '\<*_&'
+
+template: |
+  ## What's changed
+
+  $CHANGES
+
+  **Full changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+
+# Labels added to pull requests as they are opened or edited.
+autolabeler:
+  - labels: ['documentation']
+    files:
+      - '*.md'
+      - 'docs/**'
+  - labels: ['infrastructure']
+    files:
+      - 'infra/**'
+      - '.github/**'
+  - labels: ['dependencies']
+    files:
+      - 'Directory.Packages.props'
+      - 'global.json'
+    branch:
+      - '/^dependabot\/.+/'
+  - labels: ['bug']
+    branch:
+      - '/^(fix|bugfix|hotfix)\/.+/'
+    title:
+      - '/^fix(\(.+\))?!?:/i'
+  - labels: ['feature']
+    branch:
+      - '/^(feature|feat)\/.+/'
+    title:
+      - '/^feat(\(.+\))?!?:/i'
+  - labels: ['chore']
+    title:
+      - '/^(chore|refactor|test|ci|build)(\(.+\))?!?:/i'

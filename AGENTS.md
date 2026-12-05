@@ -46,6 +46,12 @@ global.json                     Pins the SDK and selects Microsoft.Testing.Platf
 Directory.Build.props           Shared settings: target framework, nullable, analyzers, warnings as errors
 Directory.Packages.props        All NuGet package versions
 .editorconfig                   Code style
+.github/
+  workflows/build.yml           Reusable build: Release build, tests, publish artifact, Bicep checks
+  workflows/pr.yml              Runs the build for every pull request into main
+  workflows/release-drafter.yml Labels pull requests and keeps the draft release notes current
+  dependabot.yml                Weekly updates for actions, NuGet packages and the .NET SDK
+  release-drafter.yml           Release notes categories, version rules and autolabeler patterns
 docs/
   deploy-azure.md               Step-by-step Azure App Service deployment (run by the owner)
 infra/
@@ -160,6 +166,22 @@ dotnet watch --project src/PlanningPoker.Web   # same, with hot reload
 To trust the local HTTPS certificate once per machine: `dotnet dev-certs https --trust`.
 
 Before you call a change done, `dotnet build` and `dotnet test` must both pass with no warnings.
+
+## Continuous integration
+
+- **`build.yml`** is reusable (`workflow_call`), runs on every push to `main` and can also be run by hand. Job `build` restores,
+  builds in Release, runs the tests and publishes `src/PlanningPoker.Web`, uploading the output as
+  the artifact `planningpoker-web-<short sha>` (kept 14 days). Job `bicep` compiles and lints
+  `infra/main.bicep` and `main.bicepparam` without signing in to Azure.
+- **`pr.yml`** calls `build.yml` for every pull request into `main`; a newer push cancels the older run.
+- **`release-drafter.yml`** labels pull requests from their files, branch name and title, and on each
+  merge to `main` updates a draft release named `vX.Y.Z`. Labels pick the section and the version
+  bump: `feature`/`minor` bump the minor version, `major` the major, anything else the patch;
+  `skip-changelog` leaves a change out. Publishing the draft (which creates the tag) is done by hand.
+- **Dependabot** (`dependabot.yml`) opens weekly pull requests on Mondays for GitHub Actions,
+  NuGet packages (minor and patch grouped) and the SDK in `global.json`, labelled `dependencies`.
+- Actions are pinned to full commit SHAs with the version in a comment. Update the SHA and the comment together.
+- Workflows get read-only permissions by default; a job asks for more only when it needs it.
 
 ## Conventions
 

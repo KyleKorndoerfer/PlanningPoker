@@ -1,0 +1,35 @@
+# Dependabot opens weekly pull requests to keep dependencies current. Each pull request runs
+# the normal PR build, and the "dependencies" label files it under Dependencies in the draft
+# release notes.
+version: 2
+updates:
+  # GitHub Actions (pinned SHAs and their version comments in .github/workflows).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns: ['*']
+
+  # NuGet packages (versions live in Directory.Packages.props).
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # The .NET SDK pinned in global.json.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies]

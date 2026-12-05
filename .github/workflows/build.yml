@@ -1,0 +1,88 @@
+# Reusable build: compiles in Release, runs the unit tests, publishes the web app as an
+# artifact, and validates the Bicep templates. Pull requests call it (pr.yml), it runs again
+# on every push to main to catch problems from the merge itself, and it can be run by hand.
+name: Build
+
+on:
+  workflow_call:
+    outputs:
+      artifact-name:
+        description: Name of the uploaded artifact that holds the published web app.
+        value: ${{ jobs.build.outputs.artifact-name }}
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    name: Build, test and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact-name: ${{ steps.names.outputs.artifact }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (Release)
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
+      - name: Publish web app
+        run: dotnet publish src/PlanningPoker.Web --configuration Release --no-build --output publish
+
+      - name: Name the artifact
+        id: names
+        run: echo "artifact=planningpoker-web-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload published app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.artifact }}
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
+
+  bicep:
+    name: Validate Bicep
+    # Light job: the slim image already has the Azure CLI and Bicep.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Everything below runs offline: no Azure sign-in, no access to any subscription.
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Compile template
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+      - name: Compile parameters
+        run: az bicep build-params --file infra/main.bicepparam --stdout > /dev/null
+
+      - name: Lint
+        run: az bicep lint --file infra/main.bicep

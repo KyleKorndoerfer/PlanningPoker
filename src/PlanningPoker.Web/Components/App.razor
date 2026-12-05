@@ -8,7 +8,8 @@
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["PlanningPoker.Web.styles.css"]" />
-    <ImportMap />
+    @* No <ImportMap />: it renders an inline script, which the Content Security Policy blocks.
+       Every script tag below already points at a fingerprinted file, so it is not needed. *@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 

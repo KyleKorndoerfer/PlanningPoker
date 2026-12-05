@@ -58,3 +58,7 @@ nunit-*.xml
 
 # JetBrains Rider per-machine settings
 .idea/
+
+# Local deployment output (see docs/deploy-azure.md)
+/publish/
+/app.zip

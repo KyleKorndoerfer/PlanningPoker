@@ -18,22 +18,30 @@ builder.Services.AddHostedService<IdleTableSweeper>();
 builder.Services.AddScoped<CircuitPresence>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPresence>());
 
+// App Service pings this to check the app is alive (see docs/deploy-azure.md).
+builder.Services.AddHealthChecks();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    // Tells browsers to use HTTPS only for this site (30 days by default).
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.Use(SecurityHeaders.AddAsync);
 
 app.MapStaticAssets();
+app.MapHealthChecks("/healthz");
 
-// Every page needs to know which player is asking, so issue the player cookie up front.
-app.Use(PlayerCookie.EnsureAsync);
+// Every page needs to know which player is asking, so issue the player cookie up front
+// (but not to App Service's health probe).
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/healthz"),
+    branch => branch.Use(PlayerCookie.EnsureAsync));
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

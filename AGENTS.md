@@ -26,7 +26,7 @@ The look is original. Do not copy the branding, logos or artwork of any real cas
 | Styling | Plain CSS (`wwwroot/app.css` and component-scoped `.razor.css`) | No CSS framework; theme colours are CSS variables in `app.css` |
 | Fonts | System font stacks only | Nothing loaded from a font CDN |
 | Tests | xUnit v3 on Microsoft.Testing.Platform | |
-| Hosting | Azure App Service (planned) | |
+| Hosting | Azure App Service, Linux, one instance | See `docs/deploy-azure.md` |
 
 ### Dependency rules
 
@@ -46,6 +46,11 @@ global.json                     Pins the SDK and selects Microsoft.Testing.Platf
 Directory.Build.props           Shared settings: target framework, nullable, analyzers, warnings as errors
 Directory.Packages.props        All NuGet package versions
 .editorconfig                   Code style
+docs/
+  deploy-azure.md               Step-by-step Azure App Service deployment (run by the owner)
+infra/
+  main.bicep                    Azure resources: Linux App Service plan, web app, publishing and log settings
+  main.bicepparam               Values for main.bicep (app name, size, extra app settings)
 src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
     Decks/                      Deck, Card, DeckType
@@ -59,7 +64,7 @@ src/
                                 PlayerHand, JoinSeat, Avatar, ChipLogo
     Components/Layout/          Layout and the reconnect modal
     Services/                   Web-only code: PlayerCookie, CurrentPlayer, CircuitPresence,
-                                SeatLayout, SeatStyle, IdleTableSweeper
+                                SecurityHeaders, SeatLayout, SeatStyle, IdleTableSweeper
     wwwroot/                    Static assets (app.css)
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
@@ -107,6 +112,12 @@ tests/
   the bottom, clockwise in seat order, so each player sees the table from their own chair.
 - **The only JS interop** is `navigator.clipboard.writeText` for "Copy invite link", called
   directly through `IJSRuntime`; the link is also shown in a read-only field as a fallback.
+- **Security headers.** `SecurityHeaders` adds a strict Content Security Policy (scripts, styles,
+  fonts and connections from this site only; no inline scripts) plus nosniff, no-referrer and
+  frame-ancestors 'none'. Inline `style` attributes are allowed because seat positions use them.
+  Do not add inline `<script>` blocks or `<ImportMap />`: the policy blocks them. Check the
+  browser console for CSP errors after any change to `App.razor`.
+- **Health check:** `GET /healthz` returns `Healthy`; App Service uses it to restart a stuck app.
 - **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
   alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
 - **Limits and cleanup** (all under `Tables` in `appsettings.json`; `IdleTableSweeper` runs every
@@ -167,6 +178,10 @@ Before you call a change done, `dotnet build` and `dotnet test` must both pass w
 
 - Work in small, reviewable steps and explain each one.
 - **Ask the owner before** committing, pushing, opening pull requests, adding NuGet packages,
-  or touching anything in Azure (resources, deployments, secrets, settings).
+  or touching anything in Azure (resources, deployments, secrets, settings). Azure changes are
+  written down in `docs/deploy-azure.md` for the owner to run.
+- Infrastructure changes go in `infra/main.bicep` (or its parameters), never only in the portal or
+  CLI. Check them locally with `az bicep build --file infra/main.bicep` and
+  `az bicep lint --file infra/main.bicep`; both work without signing in to Azure.
 - Never commit secrets. Configuration that differs per environment goes in App Service
   settings or user secrets, not in `appsettings.json`.

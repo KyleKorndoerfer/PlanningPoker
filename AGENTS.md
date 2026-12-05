@@ -50,6 +50,7 @@ Directory.Packages.props        All NuGet package versions
   workflows/build.yml           Reusable build: Release build, tests, publish artifact, Bicep checks
   workflows/pr.yml              Runs the build for every pull request into main
   workflows/release-drafter.yml Labels pull requests and keeps the draft release notes current
+  pull_request_template.md      Why / what changed / checklist shown on every new pull request
   dependabot.yml                Weekly updates for actions, NuGet packages and the .NET SDK
   release-drafter.yml           Release notes categories, version rules and autolabeler patterns
 docs/

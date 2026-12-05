@@ -31,7 +31,8 @@ az bicep lint --file infra/main.bicep
 3. Keep the change small and focused. Rules belong in `PlanningPoker.Core` with unit tests;
    Razor components stay thin.
 4. Make sure `dotnet build` and `dotnet test` pass with no warnings.
-5. Open a pull request into `main`. The **Pull request** workflow builds, tests and validates
+5. Open a pull request into `main` and fill in the template (why, what changed, and the
+   checklist). The **Pull request** workflow builds, tests and validates
    the Bicep templates; it must pass before merging.
 
 Please don't add NuGet packages, JavaScript, CSS frameworks or CDN links without discussing

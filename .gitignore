@@ -62,3 +62,6 @@ nunit-*.xml
 # Local deployment output (see docs/deploy-azure.md)
 /publish/
 /app.zip
+
+# Ignore compiled Bicep outputs
+/infra/*.json

@@ -1,4 +1,4 @@
-﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
 <dialog id="components-reconnect-modal" data-nosnippet>
     <div class="components-reconnect-container">
@@ -7,22 +7,22 @@
             <div></div>
         </div>
         <p class="components-reconnect-first-attempt-visible">
-            Rejoining the server...
+            Lost the connection to the table. Reconnecting…
         </p>
         <p class="components-reconnect-repeated-attempt-visible">
-            Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+            Still trying. Next attempt in <span id="components-seconds-to-next-attempt"></span> seconds.
         </p>
         <p class="components-reconnect-failed-visible">
-            Failed to rejoin.<br />Please retry or reload the page.
+            Couldn't reconnect.<br />Retry, or reload the page. Your seat is kept for a couple of minutes.
         </p>
         <button id="components-reconnect-button" class="components-reconnect-failed-visible">
             Retry
         </button>
         <p class="components-pause-visible">
-            The session has been paused by the server.
+            The table paused your connection.
         </p>
         <p class="components-resume-failed-visible">
-            Failed to resume the session.<br />Please retry or reload the page.
+            Couldn't resume.<br />Reload the page to rejoin the table.
         </p>
         <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
             Resume

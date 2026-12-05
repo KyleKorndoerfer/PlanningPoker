@@ -214,6 +214,41 @@ public class TableTests
     }
 
     [Fact]
+    public void PassDealer_goes_to_the_next_eligible_player_clockwise()
+    {
+        var table = OpenTable();
+        var sam = Guid.NewGuid();
+        table.Sit(sam, "Sam");
+
+        var passed = table.PassDealer(id => id == sam);
+
+        Assert.True(passed);
+        Assert.True(table.IsDealer(sam));
+        Assert.True(table.IsSeated(Dealer));
+    }
+
+    [Fact]
+    public void PassDealer_changes_nothing_when_nobody_qualifies()
+    {
+        var table = OpenTable();
+
+        var passed = table.PassDealer(_ => false);
+
+        Assert.False(passed);
+        Assert.True(table.IsDealer(Dealer));
+    }
+
+    [Fact]
+    public void PassDealer_works_when_the_dealer_never_sat_down()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer);
+        table.Sit(Maya, "Maya");
+
+        Assert.True(table.PassDealer(_ => true));
+        Assert.True(table.IsDealer(Maya));
+    }
+
+    [Fact]
     public void Leaving_when_not_seated_does_nothing()
     {
         var table = OpenTable();

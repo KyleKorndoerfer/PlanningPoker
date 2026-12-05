@@ -5,8 +5,8 @@ using PlanningPoker.Core.Tables;
 namespace PlanningPoker.Core.Rooms;
 
 /// <summary>
-/// Keeps every open table in memory and tells watchers when a table changes.
-/// Register it as a singleton: one instance serves every player's circuit.
+/// Keeps every open table in memory, knows who is connected to each one, and tells watchers
+/// when a table changes. Register it as a singleton: one instance serves every player's circuit.
 /// </summary>
 /// <remarks>
 /// Each table has its own lock, so players at different tables never wait on each other.
@@ -62,7 +62,7 @@ public sealed class TableService
 
         lock (room.Gate)
         {
-            return TableView.For(room.Table, viewerId, room.Version);
+            return room.IsClosed ? null : TableView.For(room.Table, viewerId, room.IsConnected, room.Version);
         }
     }
 
@@ -79,12 +79,17 @@ public sealed class TableService
     public void DealNewRound(string code, Guid playerId) => Change(code, t => t.DealNewRound(playerId));
 
     /// <summary>
-    /// Calls <paramref name="onChanged"/> whenever the table changes, until the returned handle is
-    /// disposed. Blazor components should dispose it in their own Dispose. The callback runs on
-    /// whichever thread made the change, so components must hop back with InvokeAsync.
-    /// It must not throw.
+    /// Connects <paramref name="playerId"/>'s page to the table: <paramref name="onChanged"/> is
+    /// called whenever the table changes, and the player counts as present while the connection
+    /// is online. A player with several tabs open stays present until the last one goes.
     /// </summary>
-    public IDisposable Watch(string code, Action onChanged)
+    /// <remarks>
+    /// Blazor components should dispose the connection in their own Dispose, and mark it offline
+    /// and online again as their circuit drops and reconnects (see the web app's CircuitPresence).
+    /// The callback runs on whichever thread made the change, so components must hop back with
+    /// InvokeAsync. It must not throw.
+    /// </remarks>
+    public TableConnection Watch(string code, Guid playerId, Action onChanged)
     {
         ArgumentNullException.ThrowIfNull(onChanged);
         if (!TryGetRoom(code, out var room))
@@ -92,25 +97,122 @@ public sealed class TableService
             throw new TableRuleException("This table has closed.");
         }
 
+        var connection = new TableConnection(this, room, playerId, onChanged);
+        Action[] notify;
         lock (room.Gate)
         {
-            room.Watchers.Add(onChanged);
+            if (room.IsClosed)
+            {
+                throw new TableRuleException("This table has closed.");
+            }
+
+            // The new page is not told about its own arrival: it reads a fresh view right after.
+            notify = GoOnlineLocked(room, connection);
+            room.Watchers.Add(connection);
         }
 
-        return new Unwatch(room, onChanged);
+        Notify(notify);
+        return connection;
     }
 
-    /// <summary>Closes tables nobody has touched for <paramref name="idleFor"/>. Returns how many closed.</summary>
-    public int CloseIdleTables(TimeSpan idleFor)
+    /// <summary>
+    /// Hands the dealer role on when the dealer has had no page open for longer than
+    /// <paramref name="after"/>, so the table is never stuck waiting for a reveal. The role goes
+    /// to the next connected player clockwise and stays there even if the old dealer comes back.
+    /// Returns how many tables got a new dealer.
+    /// </summary>
+    public int PassDealerFromAwayDealers(TimeSpan after)
     {
-        var cutoff = _time.GetUtcNow() - idleFor;
+        var now = _time.GetUtcNow();
+        var passed = 0;
+        foreach (var room in _rooms.Values)
+        {
+            Action[] notify;
+            lock (room.Gate)
+            {
+                var dealer = room.Table.DealerId;
+                if (room.IsClosed
+                    || room.IsConnected(dealer)
+                    || now - room.AwaySince(dealer, now) <= after
+                    || !room.Table.PassDealer(room.IsConnected))
+                {
+                    continue;
+                }
+
+                room.Version++;
+                passed++;
+                notify = room.Callbacks();
+            }
+
+            Notify(notify);
+        }
+
+        return passed;
+    }
+
+    /// <summary>
+    /// Frees the seats of players who have had no page open for longer than <paramref name="grace"/>.
+    /// The grace period covers page refreshes and short network drops. If the dealer is freed,
+    /// the next player clockwise becomes dealer. Returns how many seats were freed.
+    /// </summary>
+    public int RemoveAwayPlayers(TimeSpan grace)
+    {
+        var now = _time.GetUtcNow();
+        var removed = 0;
+        foreach (var room in _rooms.Values)
+        {
+            Action[] notify;
+            lock (room.Gate)
+            {
+                var gone = room.Table.Seats
+                    .Where(s => !room.IsConnected(s.PlayerId) && now - room.AwaySince(s.PlayerId, now) > grace)
+                    .ToList();
+                if (gone.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var seat in gone)
+                {
+                    room.Table.Leave(seat.PlayerId);
+                    room.Forget(seat.PlayerId);
+                }
+
+                room.Version++;
+                removed += gone.Count;
+                notify = room.Callbacks();
+            }
+
+            Notify(notify);
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Closes tables that are no longer in use. A table closes when nobody has had it open for
+    /// <paramref name="idleFor"/>, or when nobody has done anything at it (sat, played, revealed,
+    /// dealt) for <paramref name="maxQuiet"/> even though pages are still open, which catches
+    /// forgotten browser tabs. Returns how many tables closed.
+    /// </summary>
+    public int CloseIdleTables(TimeSpan idleFor, TimeSpan maxQuiet)
+    {
+        var now = _time.GetUtcNow();
         var closed = 0;
         foreach (var (code, room) in _rooms)
         {
-            Action[] watchers;
+            Action[] notify;
             lock (room.Gate)
             {
-                if (room.LastActivity > cutoff)
+                if (room.AnyoneOnline)
+                {
+                    room.LastPresence = now;
+                }
+
+                var lastUsed = room.LastChange > room.LastPresence ? room.LastChange : room.LastPresence;
+                var idle = !room.AnyoneOnline && now - lastUsed > idleFor;
+                var quiet = now - room.LastChange > maxQuiet;
+                if (!idle && !quiet)
                 {
                     continue;
                 }
@@ -118,11 +220,11 @@ public sealed class TableService
                 _rooms.TryRemove(code, out _);
                 room.IsClosed = true;
                 room.Version++;
-                watchers = [.. room.Watchers];
+                notify = room.Callbacks();
             }
 
             closed++;
-            Notify(watchers);
+            Notify(notify);
         }
 
         return closed;
@@ -135,7 +237,7 @@ public sealed class TableService
             throw new TableRuleException("This table has closed.");
         }
 
-        Action[] watchers;
+        Action[] notify;
         lock (room.Gate)
         {
             if (room.IsClosed)
@@ -145,18 +247,81 @@ public sealed class TableService
 
             change(room.Table);
             room.Version++;
-            room.LastActivity = _time.GetUtcNow();
-            watchers = [.. room.Watchers];
+            room.LastChange = _time.GetUtcNow();
+            notify = room.Callbacks();
         }
 
-        Notify(watchers);
+        Notify(notify);
     }
 
-    private static void Notify(Action[] watchers)
+    internal void SetOnline(Room room, TableConnection connection, bool online)
     {
-        foreach (var watcher in watchers)
+        Action[] notify;
+        lock (room.Gate)
         {
-            watcher();
+            if (room.IsClosed || !room.Watchers.Contains(connection) || connection.IsOnline == online)
+            {
+                return;
+            }
+
+            notify = online ? GoOnlineLocked(room, connection) : GoOfflineLocked(room, connection);
+        }
+
+        Notify(notify);
+    }
+
+    internal void Close(Room room, TableConnection connection)
+    {
+        Action[] notify = [];
+        lock (room.Gate)
+        {
+            if (!room.Watchers.Remove(connection))
+            {
+                return;
+            }
+
+            if (connection.IsOnline && !room.IsClosed)
+            {
+                notify = GoOfflineLocked(room, connection);
+            }
+        }
+
+        Notify(notify);
+    }
+
+    private Action[] GoOnlineLocked(Room room, TableConnection connection)
+    {
+        connection.IsOnline = true;
+        room.LastPresence = _time.GetUtcNow();
+        if (room.Connect(connection.PlayerId) && room.Table.IsSeated(connection.PlayerId))
+        {
+            // Came back: everyone else should see the "away" tag disappear.
+            room.Version++;
+            return room.Callbacks();
+        }
+
+        return [];
+    }
+
+    private Action[] GoOfflineLocked(Room room, TableConnection connection)
+    {
+        connection.IsOnline = false;
+        room.LastPresence = _time.GetUtcNow();
+        if (room.Disconnect(connection.PlayerId, room.LastPresence) && room.Table.IsSeated(connection.PlayerId))
+        {
+            // Last page for this player went: show them as away to everyone else.
+            room.Version++;
+            return room.Callbacks();
+        }
+
+        return [];
+    }
+
+    private static void Notify(Action[] callbacks)
+    {
+        foreach (var callback in callbacks)
+        {
+            callback();
         }
     }
 
@@ -166,36 +331,68 @@ public sealed class TableService
         return RoomCode.Normalize(code) is { } key && _rooms.TryGetValue(key, out room!);
     }
 
-    private sealed class Room(Table table, DateTimeOffset openedAt)
+    /// <summary>A table plus everything the service tracks about it. Guard every access with <see cref="Gate"/>.</summary>
+    internal sealed class Room(Table table, DateTimeOffset openedAt)
     {
+        private readonly Dictionary<Guid, int> _connections = [];
+        private readonly Dictionary<Guid, DateTimeOffset> _awaySince = [];
+
         public Lock Gate { get; } = new();
 
         public Table Table { get; } = table;
 
-        public List<Action> Watchers { get; } = [];
+        public List<TableConnection> Watchers { get; } = [];
 
-        public DateTimeOffset LastActivity { get; set; } = openedAt;
+        /// <summary>When someone last sat, played, revealed, dealt or left.</summary>
+        public DateTimeOffset LastChange { get; set; } = openedAt;
+
+        /// <summary>When someone last had the table open (connected, disconnected, or still connected at a sweep).</summary>
+        public DateTimeOffset LastPresence { get; set; } = openedAt;
 
         public long Version { get; set; }
 
         public bool IsClosed { get; set; }
-    }
 
-    private sealed class Unwatch(Room room, Action onChanged) : IDisposable
-    {
-        private int _disposed;
+        public bool IsConnected(Guid playerId) => _connections.ContainsKey(playerId);
 
-        public void Dispose()
+        /// <summary>When the player's last page closed. A seated player never seen connected counts from now.</summary>
+        public DateTimeOffset AwaySince(Guid playerId, DateTimeOffset now)
         {
-            if (Interlocked.Exchange(ref _disposed, 1) == 1)
+            if (!_awaySince.TryGetValue(playerId, out var since))
             {
-                return;
+                _awaySince[playerId] = since = now;
             }
 
-            lock (room.Gate)
-            {
-                room.Watchers.Remove(onChanged);
-            }
+            return since;
         }
+
+        /// <summary>Returns true if this is the player's first open page.</summary>
+        public bool Connect(Guid playerId)
+        {
+            _awaySince.Remove(playerId);
+            _connections[playerId] = _connections.GetValueOrDefault(playerId) + 1;
+            return _connections[playerId] == 1;
+        }
+
+        /// <summary>Returns true if that was the player's last open page.</summary>
+        public bool Disconnect(Guid playerId, DateTimeOffset now)
+        {
+            var left = _connections.GetValueOrDefault(playerId) - 1;
+            if (left > 0)
+            {
+                _connections[playerId] = left;
+                return false;
+            }
+
+            _connections.Remove(playerId);
+            _awaySince[playerId] = now;
+            return true;
+        }
+
+        public void Forget(Guid playerId) => _awaySince.Remove(playerId);
+
+        public Action[] Callbacks() => [.. Watchers.Select(w => w.OnChanged)];
+
+        public bool AnyoneOnline => Watchers.Any(w => w.IsOnline);
     }
 }

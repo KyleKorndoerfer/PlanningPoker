@@ -50,15 +50,16 @@ src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
     Decks/                      Deck, Card, DeckType
     Tables/                     Table (seats, dealer, play, reveal, deal), RoundResult, TableRuleException
-    Rooms/                      TableService (in-memory tables, locking, watchers, idle cleanup),
-                                TableView/SeatView (what one viewer may see), RoomCode
+    Rooms/                      TableService (in-memory tables, locking, presence, cleanup),
+                                TableConnection (one open page), TableView/SeatView (what one viewer
+                                may see), RoomCode
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
     Components/Pages/           Routable pages: Home (lobby, "/") and TablePage ("/t/{code}")
     Components/Shared/          PokerTable (header, felt, seats), CenterPot (reveal, results, chips),
                                 PlayerHand, JoinSeat, Avatar, ChipLogo
     Components/Layout/          Layout and the reconnect modal
-    Services/                   Web-only code: PlayerCookie, CurrentPlayer, SeatLayout, SeatStyle,
-                                IdleTableSweeper
+    Services/                   Web-only code: PlayerCookie, CurrentPlayer, CircuitPresence,
+                                SeatLayout, SeatStyle, IdleTableSweeper
     wwwroot/                    Static assets (app.css)
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
@@ -90,7 +91,15 @@ tests/
 - **Every page is Interactive Server** (set once on `Routes` in `App.razor`). The invite link is
   simply `/t/{code}`; `TablePage` shows `JoinSeat` until you are seated.
 - **Watch in `OnAfterRender(firstRender)`**, not `OnInitialized`: pages are prerendered first, and
-  a watcher added during prerender would never be disposed. Dispose the watch in `Dispose`.
+  a watcher added during prerender would never be disposed. `TableService.Watch` returns a
+  `TableConnection`; register it with `CircuitPresence` and dispose both in `Dispose`.
+- **Presence.** A seated player is "away" when none of their pages has a live connection.
+  `CircuitPresence` (a scoped `CircuitHandler`) marks a tab's connections offline the moment its
+  circuit drops and online when it reconnects, so a closed tab shows "away" within a second.
+  If the dealer is away longer than `Tables:DealerHandoffAfter` (10 seconds), the dealer role
+  passes to the next connected player clockwise and stays there if the old dealer returns.
+  Seats of players away longer than `Tables:AwayGracePeriod` (2 minutes) are freed; that longer
+  grace period covers refreshes, locked phones and short network drops without losing a seat or card.
 - **`TablePage` owns every action.** Child components (`PokerTable`, `CenterPot`, `PlayerHand`)
   only raise callbacks; `TablePage.Act` calls `TableService`, shows any `TableRuleException`
   message, and refreshes. Keep new table actions on that path.
@@ -100,15 +109,24 @@ tests/
   directly through `IJSRuntime`; the link is also shown in a read-only field as a fallback.
 - **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
   alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
-- **Limits:** at most `TableService.MaxOpenTables` (1,000) tables, and the `IdleTableSweeper`
-  closes tables idle for `Tables:IdleTimeout` (30 minutes, checked every minute; set in `appsettings.json`).
+- **Limits and cleanup** (all under `Tables` in `appsettings.json`; `IdleTableSweeper` runs every
+  `SweepInterval`, 5 seconds):
+  - at most `TableService.MaxOpenTables` (1,000) open tables;
+  - a table closes once nobody has had it open for `IdleTimeout` (30 minutes);
+  - a table also closes after `MaxQuietTime` (3 hours) with no actions at all, even if pages are
+    still open, which catches forgotten browser tabs;
+  - the dealer role passes on after `DealerHandoffAfter` (10 seconds) away;
+  - seats are freed after `AwayGracePeriod` (2 minutes) away.
+  For manual testing, override with environment variables, for example
+  `Tables__AwayGracePeriod=00:00:20`.
 
 ## Table rules (as implemented in Core)
 
 - Up to 12 seats (`Table.MaxSeats`), spaced evenly around the table by the UI. A new player takes the lowest free seat; sitting again with the same player id renames them.
   Names are trimmed and 1 to 24 characters.
 - Whoever opens the table is the dealer. Only the dealer can reveal and deal a new round.
-  If the dealer leaves, the next seated player clockwise becomes dealer.
+  If the dealer leaves, the next seated player clockwise becomes dealer. `PassDealer` hands the
+  role on early (used when the dealer goes away), skipping players who cannot take it.
 - Players can play, change or take back a card until the reveal. Reveal needs at least one card.
 - "?" means "not sure". It shows in the chip counts but never counts toward results.
 - Fibonacci: average of the counted cards; the suggestion is the deck card nearest the average,

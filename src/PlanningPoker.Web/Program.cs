@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using PlanningPoker.Core.Rooms;
 using PlanningPoker.Web.Components;
 using PlanningPoker.Web.Services;
@@ -12,6 +13,10 @@ builder.Services.AddRazorComponents()
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TableService>();
 builder.Services.AddHostedService<IdleTableSweeper>();
+
+// One per browser tab: marks that tab's players away as soon as its connection drops.
+builder.Services.AddScoped<CircuitPresence>();
+builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPresence>());
 
 var app = builder.Build();
 

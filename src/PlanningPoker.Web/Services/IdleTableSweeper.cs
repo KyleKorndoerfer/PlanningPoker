@@ -3,8 +3,10 @@ using PlanningPoker.Core.Rooms;
 namespace PlanningPoker.Web.Services;
 
 /// <summary>
-/// Background job that closes tables nobody has used for a while, so abandoned tables do not
-/// pile up in memory. Settings live under "Tables" in appsettings.json.
+/// Background job that hands the dealer role on when the dealer goes away, frees seats of players
+/// who have gone away and closes tables that are no
+/// longer in use, so abandoned tables do not pile up in memory. Settings live under "Tables"
+/// in appsettings.json.
 /// </summary>
 public sealed partial class IdleTableSweeper(
     TableService tables,
@@ -15,19 +17,24 @@ public sealed partial class IdleTableSweeper(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var idleFor = configuration.GetValue("Tables:IdleTimeout", TimeSpan.FromMinutes(30));
-        var every = configuration.GetValue("Tables:SweepInterval", TimeSpan.FromMinutes(1));
+        var maxQuiet = configuration.GetValue("Tables:MaxQuietTime", TimeSpan.FromHours(3));
+        var awayGrace = configuration.GetValue("Tables:AwayGracePeriod", TimeSpan.FromMinutes(2));
+        var dealerHandoff = configuration.GetValue("Tables:DealerHandoffAfter", TimeSpan.FromSeconds(10));
+        var every = configuration.GetValue("Tables:SweepInterval", TimeSpan.FromSeconds(5));
 
         using var timer = new PeriodicTimer(every, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            var closed = tables.CloseIdleTables(idleFor);
-            if (closed > 0)
+            tables.PassDealerFromAwayDealers(dealerHandoff);
+            var freed = tables.RemoveAwayPlayers(awayGrace);
+            var closed = tables.CloseIdleTables(idleFor, maxQuiet);
+            if (freed > 0 || closed > 0)
             {
-                LogClosed(closed, tables.OpenTableCount);
+                LogSwept(freed, closed, tables.OpenTableCount);
             }
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Closed {Closed} idle tables; {Open} still open.")]
-    private partial void LogClosed(int closed, int open);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Freed {Freed} seats and closed {Closed} tables; {Open} still open.")]
+    private partial void LogSwept(int freed, int closed, int open);
 }

@@ -38,9 +38,13 @@
                             <span class="card empty">@(View.IsRevealed ? "sat out" : "thinking…")</span>
                         }
                     </div>
-                    <div class="seat-player" style="left: @placed.AvatarLeft; top: @placed.AvatarTop">
+                    <div class="seat-player @(seat.IsAway ? "away" : "")" style="left: @placed.AvatarLeft; top: @placed.AvatarTop">
                         <span class="seat-avatar @(seat.IsYou ? "you" : "")" style="background: @SeatStyle.ColorFor(seat.Position)" aria-hidden="true">@SeatStyle.Initials(seat.Name)</span>
                         <span class="seat-name">@seat.Name@(seat.IsYou ? " (you)" : "")</span>
+                        @if (seat.IsAway)
+                        {
+                            <span class="away-tag">away</span>
+                        }
                         @if (seat.IsDealer)
                         {
                             <span class="dealer-button" title="Dealer" aria-hidden="true">D</span>

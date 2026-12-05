@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject TableService Tables
 @inject NavigationManager Navigation
+@inject CircuitPresence Presence
 
 <PageTitle>@(view?.Name ?? "Table closed") · Planning Poker Table</PageTitle>
 
@@ -9,7 +10,7 @@
 {
     <div class="panel narrow">
         <h1>This table has closed</h1>
-        <p>Tables close after 30 minutes without activity, or the room code may be mistyped.</p>
+        <p>Tables close after 30 minutes with nobody at them, or the room code may be mistyped.</p>
         <a class="btn btn-gold link-button" href="/">Back to the lobby</a>
     </div>
 }
@@ -37,7 +38,7 @@ else
     private string? code;
     private TableView? view;
     private string? error;
-    private IDisposable? watch;
+    private TableConnection? watch;
 
     protected override void OnParametersSet()
     {
@@ -53,7 +54,11 @@ else
         {
             try
             {
-                watch = Tables.Watch(code, () => _ = InvokeAsync(Refresh));
+                watch = Tables.Watch(code, Player.Id, () => _ = InvokeAsync(Refresh));
+                Presence.Track(watch);
+
+                // Something may have changed between the first render and starting to watch.
+                Refresh();
             }
             catch (TableRuleException)
             {
@@ -104,5 +109,12 @@ else
         Navigation.NavigateTo("/");
     }
 
-    public void Dispose() => watch?.Dispose();
+    public void Dispose()
+    {
+        if (watch is not null)
+        {
+            Presence.Untrack(watch);
+            watch.Dispose();
+        }
+    }
 }

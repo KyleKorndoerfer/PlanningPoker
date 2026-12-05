@@ -89,7 +89,7 @@ public class TableServiceTests
     public void Watchers_hear_about_changes_until_they_stop_watching()
     {
         var calls = 0;
-        var watch = _service.Watch(_code, () => calls++);
+        var watch = _service.Watch(_code, Maya, () => calls++);
 
         _service.Play(_code, Maya, "5");
         watch.Dispose();
@@ -102,7 +102,7 @@ public class TableServiceTests
     public void A_rule_violation_changes_nothing_and_notifies_nobody()
     {
         var calls = 0;
-        using var watch = _service.Watch(_code, () => calls++);
+        using var watch = _service.Watch(_code, Maya, () => calls++);
         var before = _service.View(_code, Maya)!.Version;
 
         Assert.Throws<TableRuleException>(() => _service.Reveal(_code, Maya));
@@ -119,32 +119,256 @@ public class TableServiceTests
         Assert.Contains("closed", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void Idle_tables_close_and_their_watchers_hear_about_it()
-    {
-        var calls = 0;
-        using var watch = _service.Watch(_code, () => calls++);
-        _time.Advance(TimeSpan.FromHours(3));
+    private static readonly TimeSpan IdleFor = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan MaxQuiet = TimeSpan.FromHours(3);
+    private static readonly TimeSpan Grace = TimeSpan.FromMinutes(2);
 
-        var closed = _service.CloseIdleTables(TimeSpan.FromHours(2));
+    [Fact]
+    public void A_table_nobody_has_open_closes_after_the_idle_time()
+    {
+        _time.Advance(TimeSpan.FromMinutes(31));
+
+        var closed = _service.CloseIdleTables(IdleFor, MaxQuiet);
 
         Assert.Equal(1, closed);
-        Assert.Equal(1, calls);
         Assert.False(_service.Exists(_code));
         Assert.Null(_service.View(_code, Maya));
     }
 
     [Fact]
-    public void Activity_keeps_a_table_open()
+    public void Playing_resets_the_idle_clock()
     {
-        _time.Advance(TimeSpan.FromMinutes(90));
+        _time.Advance(TimeSpan.FromMinutes(20));
         _service.Play(_code, Maya, "5");
+        _time.Advance(TimeSpan.FromMinutes(20));
+
+        Assert.Equal(0, _service.CloseIdleTables(IdleFor, MaxQuiet));
+    }
+
+    [Fact]
+    public void A_table_stays_open_while_someone_has_it_open()
+    {
+        using var watch = _service.Watch(_code, Maya, () => { });
         _time.Advance(TimeSpan.FromMinutes(90));
 
-        var closed = _service.CloseIdleTables(TimeSpan.FromHours(2));
+        Assert.Equal(0, _service.CloseIdleTables(IdleFor, MaxQuiet));
+    }
 
-        Assert.Equal(0, closed);
-        Assert.True(_service.Exists(_code));
+    [Fact]
+    public void The_idle_clock_starts_when_the_last_page_closes()
+    {
+        var watch = _service.Watch(_code, Maya, () => { });
+        _time.Advance(TimeSpan.FromMinutes(90));
+        watch.Dispose();
+        _time.Advance(TimeSpan.FromMinutes(20));
+
+        Assert.Equal(0, _service.CloseIdleTables(IdleFor, MaxQuiet));
+
+        _time.Advance(TimeSpan.FromMinutes(11));
+
+        Assert.Equal(1, _service.CloseIdleTables(IdleFor, MaxQuiet));
+    }
+
+    [Fact]
+    public void A_forgotten_open_tab_closes_after_the_quiet_ceiling_and_watchers_hear_about_it()
+    {
+        var calls = 0;
+        using var watch = _service.Watch(_code, Maya, () => calls++);
+        _time.Advance(TimeSpan.FromHours(3) + TimeSpan.FromMinutes(1));
+
+        var closed = _service.CloseIdleTables(IdleFor, MaxQuiet);
+
+        Assert.Equal(1, closed);
+        Assert.Equal(1, calls);
+        Assert.Null(_service.View(_code, Maya));
+    }
+
+    [Fact]
+    public void Players_with_no_page_open_show_as_away_to_others()
+    {
+        using var kylesPage = _service.Watch(_code, Dealer, () => { });
+
+        var kylesView = _service.View(_code, Dealer)!;
+
+        Assert.False(kylesView.Seats.Single(s => s.IsYou).IsAway);
+        Assert.True(kylesView.Seats.Single(s => s.Name == "Maya").IsAway);
+    }
+
+    [Fact]
+    public void Coming_back_clears_away_and_tells_everyone()
+    {
+        var kylesCalls = 0;
+        using var kylesPage = _service.Watch(_code, Dealer, () => kylesCalls++);
+        var mayasPage = _service.Watch(_code, Maya, () => { });
+        mayasPage.Dispose();
+
+        Assert.True(_service.View(_code, Dealer)!.Seats.Single(s => s.Name == "Maya").IsAway);
+
+        using var mayasNewPage = _service.Watch(_code, Maya, () => { });
+
+        Assert.False(_service.View(_code, Dealer)!.Seats.Single(s => s.Name == "Maya").IsAway);
+        Assert.Equal(3, kylesCalls); // Maya arrived, left, and came back.
+    }
+
+    [Fact]
+    public void A_dropped_connection_shows_away_and_reconnecting_clears_it()
+    {
+        using var kylesPage = _service.Watch(_code, Dealer, () => { });
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+
+        mayasPage.GoOffline();
+        var whileDropped = _service.View(_code, Dealer)!.Seats.Single(s => s.Name == "Maya").IsAway;
+        mayasPage.GoOnline();
+        var afterReconnect = _service.View(_code, Dealer)!.Seats.Single(s => s.Name == "Maya").IsAway;
+
+        Assert.True(whileDropped);
+        Assert.False(afterReconnect);
+    }
+
+    [Fact]
+    public void A_dropped_connection_counts_toward_the_grace_period()
+    {
+        using var kylesPage = _service.Watch(_code, Dealer, () => { });
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+        mayasPage.GoOffline();
+        _time.Advance(TimeSpan.FromMinutes(3));
+
+        Assert.Equal(1, _service.RemoveAwayPlayers(Grace));
+    }
+
+    [Fact]
+    public void A_second_tab_closing_does_not_make_you_away()
+    {
+        using var firstTab = _service.Watch(_code, Maya, () => { });
+        var secondTab = _service.Watch(_code, Maya, () => { });
+
+        secondTab.Dispose();
+
+        Assert.False(_service.View(_code, Dealer)!.Seats.Single(s => s.Name == "Maya").IsAway);
+    }
+
+    [Fact]
+    public void A_refresh_inside_the_grace_period_keeps_your_seat()
+    {
+        var page = _service.Watch(_code, Maya, () => { });
+        _service.Play(_code, Maya, "5");
+        page.Dispose();
+        _time.Advance(TimeSpan.FromSeconds(30));
+        using var reloaded = _service.Watch(_code, Maya, () => { });
+        _time.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Equal(0, _service.RemoveAwayPlayers(Grace));
+        Assert.Equal("5", _service.View(_code, Maya)!.YourCard?.Label);
+    }
+
+    [Fact]
+    public void Players_away_longer_than_the_grace_period_lose_their_seat()
+    {
+        using var kylesPage = _service.Watch(_code, Dealer, () => { });
+        _service.Watch(_code, Maya, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromMinutes(3));
+
+        var removed = _service.RemoveAwayPlayers(Grace);
+
+        Assert.Equal(1, removed);
+        Assert.False(_service.View(_code, Maya)!.YouAreSeated);
+        Assert.Single(_service.View(_code, Dealer)!.Seats);
+    }
+
+    [Fact]
+    public void When_the_dealer_goes_away_for_good_the_next_player_deals()
+    {
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+        _service.Watch(_code, Dealer, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromMinutes(3));
+
+        _service.RemoveAwayPlayers(Grace);
+
+        Assert.True(_service.View(_code, Maya)!.YouAreDealer);
+    }
+
+    private static readonly TimeSpan Handoff = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public void An_away_dealer_hands_over_after_ten_seconds_but_keeps_their_seat()
+    {
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+        var kylesPage = _service.Watch(_code, Dealer, () => { });
+        _service.Play(_code, Dealer, "5");
+        kylesPage.Dispose();
+        _time.Advance(TimeSpan.FromSeconds(11));
+
+        var passed = _service.PassDealerFromAwayDealers(Handoff);
+
+        var mayasView = _service.View(_code, Maya)!;
+        Assert.Equal(1, passed);
+        Assert.True(mayasView.YouAreDealer);
+        Assert.Equal(2, mayasView.Seats.Count);
+        Assert.True(_service.View(_code, Dealer)!.YouAreSeated);
+        Assert.Equal("5", _service.View(_code, Dealer)!.YourCard?.Label);
+    }
+
+    [Fact]
+    public void A_dealer_back_within_ten_seconds_stays_dealer()
+    {
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+        _service.Watch(_code, Dealer, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        using var kylesNewPage = _service.Watch(_code, Dealer, () => { });
+        _time.Advance(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(0, _service.PassDealerFromAwayDealers(Handoff));
+        Assert.True(_service.View(_code, Dealer)!.YouAreDealer);
+    }
+
+    [Fact]
+    public void The_dealer_role_skips_players_who_are_also_away()
+    {
+        var sam = Guid.NewGuid();
+        _service.Sit(_code, sam, "Sam");
+        using var samsPage = _service.Watch(_code, sam, () => { });
+        _service.Watch(_code, Dealer, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromSeconds(11));
+
+        _service.PassDealerFromAwayDealers(Handoff);
+
+        // Maya sits next to Kyle but has no page open, so Sam gets the role.
+        Assert.True(_service.View(_code, sam)!.YouAreDealer);
+    }
+
+    [Fact]
+    public void Nobody_takes_over_when_nobody_else_is_connected()
+    {
+        _service.Watch(_code, Dealer, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromSeconds(11));
+
+        Assert.Equal(0, _service.PassDealerFromAwayDealers(Handoff));
+    }
+
+    [Fact]
+    public void A_returning_dealer_does_not_get_the_role_back()
+    {
+        using var mayasPage = _service.Watch(_code, Maya, () => { });
+        _service.Watch(_code, Dealer, () => { }).Dispose();
+        _time.Advance(TimeSpan.FromSeconds(11));
+        _service.PassDealerFromAwayDealers(Handoff);
+
+        using var kylesNewPage = _service.Watch(_code, Dealer, () => { });
+
+        Assert.False(_service.View(_code, Dealer)!.YouAreDealer);
+        Assert.True(_service.View(_code, Maya)!.YouAreDealer);
+    }
+
+    [Fact]
+    public void A_seated_player_never_seen_connected_gets_the_full_grace_period()
+    {
+        using var kylesPage = _service.Watch(_code, Dealer, () => { });
+
+        Assert.Equal(0, _service.RemoveAwayPlayers(Grace));
+
+        _time.Advance(TimeSpan.FromMinutes(3));
+
+        Assert.Equal(1, _service.RemoveAwayPlayers(Grace));
     }
 
     [Fact]

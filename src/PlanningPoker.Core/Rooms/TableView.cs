@@ -21,7 +21,7 @@ public sealed record TableView(
 {
     public int PlayedCount => Seats.Count(s => s.HasPlayed);
 
-    internal static TableView For(Table table, Guid viewerId, long version)
+    internal static TableView For(Table table, Guid viewerId, Func<Guid, bool> isConnected, long version)
     {
         var seats = table.Seats
             .Select(seat =>
@@ -33,6 +33,7 @@ public sealed record TableView(
                     seat.Name,
                     isYou,
                     table.IsDealer(seat.PlayerId),
+                    IsAway: !isYou && !isConnected(seat.PlayerId),
                     HasPlayed: card is not null,
                     Card: table.IsRevealed || isYou ? card : null);
             })

@@ -124,16 +124,30 @@ public sealed class Table
         _seats[seat.Position] = null;
         _played.Remove(playerId);
 
-        if (IsDealer(playerId))
+        if (IsDealer(playerId) && NextSeatClockwise(seat.Position, _ => true) is { } next)
         {
-            var next = Enumerable.Range(1, MaxSeats)
-                .Select(offset => _seats[(seat.Position + offset) % MaxSeats])
-                .FirstOrDefault(s => s is not null);
-            if (next is not null)
-            {
-                DealerId = next.PlayerId;
-            }
+            DealerId = next.PlayerId;
         }
+    }
+
+    /// <summary>
+    /// Hands the dealer role to the next seated player clockwise from the dealer's seat (or from
+    /// the top of the table if the dealer is not seated) for whom <paramref name="canDeal"/> is true.
+    /// Returns false, and changes nothing, if nobody qualifies.
+    /// </summary>
+    public bool PassDealer(Func<Guid, bool> canDeal)
+    {
+        ArgumentNullException.ThrowIfNull(canDeal);
+
+        var from = FindSeat(DealerId)?.Position ?? MaxSeats - 1;
+        var next = NextSeatClockwise(from, s => s.PlayerId != DealerId && canDeal(s.PlayerId));
+        if (next is null)
+        {
+            return false;
+        }
+
+        DealerId = next.PlayerId;
+        return true;
     }
 
     /// <summary>Plays a card face down, replacing any card the player already played this round.</summary>
@@ -190,6 +204,11 @@ public sealed class Table
         IsRevealed = false;
         Result = null;
     }
+
+    private Seat? NextSeatClockwise(int fromPosition, Func<Seat, bool> eligible) =>
+        Enumerable.Range(1, MaxSeats)
+            .Select(offset => _seats[(fromPosition + offset) % MaxSeats])
+            .FirstOrDefault(s => s is not null && eligible(s));
 
     private Seat? FindSeat(Guid playerId) => _seats.FirstOrDefault(s => s?.PlayerId == playerId);
 

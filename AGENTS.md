@@ -73,9 +73,15 @@ src/
     Services/                   Web-only code: PlayerCookie, CurrentPlayer, CircuitPresence,
                                 SecurityHeaders, SeatLayout, SeatStyle, IdleTableSweeper
     wwwroot/                    Static assets (app.css)
+      avatars/                  Avatar packs: packs.json manifest and one folder of images per pack
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
+tools/
+  avatars/                      Avatar art generator for the default pack; see tools/avatars/README.md
 ```
+
+`tools/` holds developer utilities that are not part of the solution build. Each folder has its own
+README; for the avatar art, read [tools/avatars/README.md](tools/avatars/README.md).
 
 ## Architecture
 

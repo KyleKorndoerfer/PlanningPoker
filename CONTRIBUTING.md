@@ -35,6 +35,9 @@ az bicep lint --file infra/main.bicep
    checklist). The **Pull request** workflow builds, tests and validates
    the Bicep templates; it must pass before merging.
 
+To change the default avatar art or add an avatar pack, see
+[tools/avatars/README.md](tools/avatars/README.md).
+
 Please don't add NuGet packages, JavaScript, CSS frameworks or CDN links without discussing
 it in an issue first (see "Dependency rules" in AGENTS.md). Never commit secrets.
 

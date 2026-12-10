@@ -1,0 +1,37 @@
+{
+  "defaultPack": "casino-regulars",
+  "packs": [
+    {
+      "id": "casino-regulars",
+      "name": "Casino regulars",
+      "folder": "casino-regulars",
+      "attribution": null,
+      "avatars": [
+        { "id": "01", "file": "01.svg" },
+        { "id": "02", "file": "02.svg" },
+        { "id": "03", "file": "03.svg" },
+        { "id": "04", "file": "04.svg" },
+        { "id": "05", "file": "05.svg" },
+        { "id": "06", "file": "06.svg" },
+        { "id": "07", "file": "07.svg" },
+        { "id": "08", "file": "08.svg" },
+        { "id": "09", "file": "09.svg" },
+        { "id": "10", "file": "10.svg" },
+        { "id": "11", "file": "11.svg" },
+        { "id": "12", "file": "12.svg" },
+        { "id": "13", "file": "13.svg" },
+        { "id": "14", "file": "14.svg" },
+        { "id": "15", "file": "15.svg" },
+        { "id": "16", "file": "16.svg" },
+        { "id": "17", "file": "17.svg" },
+        { "id": "18", "file": "18.svg" },
+        { "id": "19", "file": "19.svg" },
+        { "id": "20", "file": "20.svg" },
+        { "id": "21", "file": "21.svg" },
+        { "id": "22", "file": "22.svg" },
+        { "id": "23", "file": "23.svg" },
+        { "id": "24", "file": "24.svg" }
+      ]
+    }
+  ]
+}

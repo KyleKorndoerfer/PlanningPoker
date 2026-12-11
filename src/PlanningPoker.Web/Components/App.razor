@@ -14,9 +14,11 @@
 </head>
 
 <body>
-    @* Every page is interactive (Blazor Server). The player id is read from the cookie here,
-       during the first HTTP request, and handed to the interactive part of the app. *@
-    <Routes @rendermode="InteractiveServer" PlayerId="@PlayerCookie.Get(HttpContext)" />
+    @* Every page is interactive (Blazor Server). The player id (and last avatar choice) are read
+       from cookies here, during the first HTTP request, and handed to the interactive part of the app. *@
+    <Routes @rendermode="InteractiveServer"
+            PlayerId="@PlayerCookie.Get(HttpContext)"
+            LastAvatar="@AvatarMemory.Read(HttpContext)" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>

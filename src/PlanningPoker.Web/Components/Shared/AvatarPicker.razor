@@ -1,0 +1,161 @@
+@implements IAsyncDisposable
+@inject AvatarCatalog Catalog
+@inject AvatarMemory Memory
+@inject IJSRuntime JS
+
+@* Native modal dialog. The Cancel and "Use this" buttons sit in a method="dialog" form, so the
+   browser closes the dialog itself; Esc closes it too. *@
+<dialog class="avatar-picker" @ref="dialog" aria-labelledby="avatarPickerTitle" @onclose="Closed">
+    @if (isOpen)
+    {
+        <form method="dialog" class="picker-body">
+            <div class="picker-head">
+                <div>
+                    <h2 id="avatarPickerTitle">Choose your avatar</h2>
+                    <p class="pack-name">@Pack.Name pack</p>
+                </div>
+                <button type="submit" class="close" aria-label="Close" value="cancel">
+                    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L15 15 M15 3 L3 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+                </button>
+            </div>
+
+            <div class="tiles">
+                <button type="button" class="tile" aria-pressed="@(draft is null ? "true" : "false")" @onclick="() => draft = null">
+                    <SeatAvatar Name="@PlayerName" Position="Position" Decorative="true" />
+                    <span>Initials</span>
+                </button>
+                @for (int i = 0; i < Pack.Avatars.Count; i++)
+                {
+                    AvatarOption avatar = Pack.Avatars[i];
+                    int number = i + 1;
+                    <button type="button" class="tile" aria-pressed="@(draft == avatar.Id ? "true" : "false")"
+                            aria-label="Avatar @number" @onclick="() => draft = avatar.Id">
+                        <img src="@Catalog.UrlFor(Pack, avatar)" alt="" loading="lazy" />
+                    </button>
+                }
+            </div>
+
+            @if (Pack.Attribution is { } credit)
+            {
+                <p class="credit">
+                    @credit.Text
+                    @if (credit.Author is not null)
+                    {
+                        <text> · by </text>
+                        @if (credit.AuthorUrl is not null)
+                        {
+                            <a href="@credit.AuthorUrl" target="_blank" rel="noopener noreferrer">@credit.Author</a>
+                        }
+                        else
+                        {
+                            @credit.Author
+                        }
+                    }
+                    @if (credit.SourceUrl is not null)
+                    {
+                        <text> · </text><a href="@credit.SourceUrl" target="_blank" rel="noopener noreferrer">source</a>
+                    }
+                    @if (credit.License is not null)
+                    {
+                        <text> · </text>
+                        @if (credit.LicenseUrl is not null)
+                        {
+                            <a href="@credit.LicenseUrl" target="_blank" rel="noopener noreferrer">@credit.License</a>
+                        }
+                        else
+                        {
+                            @credit.License
+                        }
+                    }
+                </p>
+            }
+
+            <div class="picker-foot">
+                <span class="at-table">At the table:</span>
+                <SeatAvatar Name="@PlayerName" Position="Position" AvatarUrl="@Catalog.UrlFor(Pack.Id, draft)" You="true" Decorative="true" />
+                <span class="preview-name">@PlayerName</span>
+                <span class="spacer"></span>
+                <button type="submit" class="btn btn-quiet small" value="cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold small" value="use" @onclick="Use">Use this</button>
+            </div>
+        </form>
+    }
+</dialog>
+
+@code {
+    /// <summary>The table's pack.</summary>
+    [Parameter, EditorRequired]
+    public AvatarPack Pack { get; set; } = default!;
+
+    /// <summary>The name to show initials and the preview for (may be blank while joining).</summary>
+    [Parameter]
+    public string PlayerName { get; set; } = "";
+
+    /// <summary>The seat position, for the colour behind the initials.</summary>
+    [Parameter]
+    public int Position { get; set; }
+
+    /// <summary>Called with the chosen avatar id (null for initials) when the player clicks "Use this".</summary>
+    [Parameter]
+    public EventCallback<string?> OnPicked { get; set; }
+
+    private ElementReference dialog;
+    private IJSObjectReference? module;
+    private bool isOpen;
+    private string? draft;
+
+    /// <summary>Opens the picker with <paramref name="current"/> selected.</summary>
+    public async Task OpenAsync(string? current)
+    {
+        draft = Pack.Contains(current) ? current : null;
+        isOpen = true;
+        StateHasChanged();
+
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", Assets["./Components/Shared/AvatarPicker.razor.js"]);
+            await module.InvokeVoidAsync("showModal", dialog);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // Script blocked or the tab went away: leave the picker shut rather than half open.
+            isOpen = false;
+        }
+    }
+
+    private async Task Use()
+    {
+        Memory.Remember(Pack.Id, draft);
+        if (module is not null)
+        {
+            string? value = draft is null ? null : AvatarMemory.Format(Pack.Id, draft);
+            try
+            {
+                await module.InvokeVoidAsync("remember", AvatarMemory.CookieName, value, (int)AvatarMemory.CookieLifetime.TotalSeconds);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+            {
+                // Remembering is only a convenience for next time; the pick itself still counts.
+            }
+        }
+
+        await OnPicked.InvokeAsync(draft);
+    }
+
+    private void Closed() => isOpen = false;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The tab is already gone; nothing to clean up in the browser.
+            }
+        }
+    }
+}

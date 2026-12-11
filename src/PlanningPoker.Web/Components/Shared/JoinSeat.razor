@@ -1,3 +1,6 @@
+@inject AvatarCatalog Catalog
+@inject AvatarMemory Memory
+
 <form class="panel join" @onsubmit="Submit">
     <a class="btn-text" href="/">← Back to the lobby</a>
 
@@ -13,8 +16,20 @@
     <h1>Take a seat at @View.Code</h1>
 
     <label class="label" for="playerName">Your name (shown on your seat)</label>
-    <input id="playerName" class="field player-name" @bind="name"
+    <input id="playerName" class="field player-name" @bind="name" @bind:event="oninput"
            maxlength="@Table.MaxNameLength" placeholder="e.g. Kyle" autocomplete="nickname" />
+
+    @if (View.AvatarPack is { } pack)
+    {
+        <div class="avatar-row">
+            <SeatAvatar Name="@PreviewName" Position="YourPosition" AvatarUrl="@Catalog.UrlFor(pack.Id, avatarId)" You="true" Decorative="true" />
+            <div class="avatar-text">
+                <span class="avatar-title">Avatar <span class="optional">(optional)</span></span>
+                <span class="avatar-hint">@AvatarHint</span>
+            </div>
+            <button type="button" class="btn btn-outline small" @onclick="OpenPicker">@(avatarId is null ? "Choose avatar" : "Change")</button>
+        </div>
+    }
 
     @if (View.Seats.Count > 0)
     {
@@ -22,7 +37,7 @@
             <span>Already seated:</span>
             @foreach (var seat in View.Seats)
             {
-                <Avatar Name="@seat.Name" Position="seat.Position" />
+                <SeatAvatar Name="@seat.Name" Position="seat.Position" AvatarUrl="@seat.AvatarUrl" />
             }
         </div>
     }
@@ -37,6 +52,12 @@
     </button>
 </form>
 
+@* Outside the form: the picker has its own form, and forms cannot be nested. *@
+@if (View.AvatarPack is { } avatarPack)
+{
+    <AvatarPicker @ref="picker" Pack="avatarPack" PlayerName="@PreviewName" Position="YourPosition" OnPicked="Picked" />
+}
+
 @code {
     [Parameter, EditorRequired]
     public TableView View { get; set; } = default!;
@@ -44,12 +65,50 @@
     [Parameter]
     public string? Error { get; set; }
 
+    /// <summary>Called with the name and the chosen avatar (null for initials).</summary>
     [Parameter, EditorRequired]
-    public EventCallback<string> OnSit { get; set; }
+    public EventCallback<SitRequest> OnSit { get; set; }
 
     private string name = "";
+    private string? avatarId;
+    private bool fromLastVisit;
+    private bool preselected;
+    private AvatarPicker? picker;
 
     private bool IsFull => View.Seats.Count >= Table.MaxSeats;
 
-    private Task Submit() => OnSit.InvokeAsync(name);
+    private string PreviewName => string.IsNullOrWhiteSpace(name) ? "?" : name;
+
+    /// <summary>The seat you will get: the lowest free one, which also picks your initials colour.</summary>
+    private int YourPosition =>
+        Enumerable.Range(0, Table.MaxSeats).FirstOrDefault(p => View.Seats.All(s => s.Position != p));
+
+    private string AvatarHint =>
+        avatarId is null ? "Skip it and your initials are shown instead."
+        : fromLastVisit ? "Picked from your last visit. Shown on your seat."
+        : "Shown on your seat instead of your initials.";
+
+    protected override void OnParametersSet()
+    {
+        // Preselect the avatar remembered from last time, once, if it belongs to this table's pack.
+        if (!preselected)
+        {
+            preselected = true;
+            avatarId = Memory.PreselectFor(View.AvatarPack);
+            fromLastVisit = avatarId is not null;
+        }
+    }
+
+    private Task OpenPicker() => picker?.OpenAsync(avatarId) ?? Task.CompletedTask;
+
+    private void Picked(string? picked)
+    {
+        avatarId = picked;
+        fromLastVisit = false;
+    }
+
+    private Task Submit() => OnSit.InvokeAsync(new SitRequest(name, avatarId));
+
+    /// <summary>What the player entered on the join form.</summary>
+    public sealed record SitRequest(string Name, string? AvatarId);
 }

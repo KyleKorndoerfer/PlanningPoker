@@ -21,6 +21,9 @@ builder.Services.AddHostedService<IdleTableSweeper>();
 builder.Services.AddScoped<CircuitPresence>();
 builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPresence>());
 
+// One per browser tab: the avatar this player last picked, to preselect it next time.
+builder.Services.AddScoped<AvatarMemory>();
+
 // App Service pings this to check the app is alive (see docs/deploy-azure.md).
 builder.Services.AddHealthChecks();
 

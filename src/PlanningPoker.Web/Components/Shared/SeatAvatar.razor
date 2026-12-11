@@ -1,0 +1,48 @@
+@* A player's round avatar: their initials on the seat colour, with the avatar image (if any)
+   laid on top. If the image is missing or fails to load, the initials underneath show through. *@
+<span class="seat-avatar @(You ? "you" : "")" style="background-color: @SeatStyle.ColorFor(Position)"
+      title="@Name" role="@(Decorative ? null : "img")" aria-label="@(Decorative ? null : Name)"
+      aria-hidden="@(Decorative ? "true" : null)">
+    <span class="initials" aria-hidden="true">@SeatStyle.Initials(Name)</span>
+    @if (AvatarUrl is not null && !failed)
+    {
+        <img src="@AvatarUrl" alt="" @onerror="() => failed = true" />
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    /// <summary>The seat position, which picks the background colour behind the initials.</summary>
+    [Parameter, EditorRequired]
+    public int Position { get; set; }
+
+    /// <summary>The avatar image, or null to show initials only.</summary>
+    [Parameter]
+    public string? AvatarUrl { get; set; }
+
+    /// <summary>Gold ring for your own seat.</summary>
+    [Parameter]
+    public bool You { get; set; }
+
+    /// <summary>
+    /// True when the player's name is already written next to the avatar, so screen readers skip it.
+    /// Otherwise the avatar is announced as the player's name.
+    /// </summary>
+    [Parameter]
+    public bool Decorative { get; set; }
+
+    private bool failed;
+    private string? shownUrl;
+
+    protected override void OnParametersSet()
+    {
+        // A new picture gets a fresh chance to load.
+        if (AvatarUrl != shownUrl)
+        {
+            shownUrl = AvatarUrl;
+            failed = false;
+        }
+    }
+}

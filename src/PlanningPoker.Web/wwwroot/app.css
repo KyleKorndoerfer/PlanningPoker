@@ -182,22 +182,6 @@ h1:focus {
     color: var(--gold-ink);
 }
 
-/* ---------- Avatars ---------- */
-
-.avatar {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--gold);
-    flex: none;
-}
-
 /* ---------- Blazor framework UI ---------- */
 
 .blazor-error-boundary {

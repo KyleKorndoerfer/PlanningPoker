@@ -257,4 +257,95 @@ public class TableTests
 
         Assert.Equal(2, table.Seats.Count);
     }
+
+    [Fact]
+    public void Sit_keeps_the_chosen_avatar()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+
+        var seat = table.Sit(Maya, "Maya", "02");
+
+        Assert.Equal("02", seat.AvatarId);
+        Assert.Same(TestAvatars.Regulars, table.AvatarPack);
+    }
+
+    [Fact]
+    public void Sit_without_an_avatar_shows_initials()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+
+        var seat = table.Sit(Maya, "Maya");
+
+        Assert.Null(seat.AvatarId);
+    }
+
+    [Fact]
+    public void Sitting_again_replaces_the_avatar()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+        table.Sit(Maya, "Maya", "02");
+
+        var seat = table.Sit(Maya, "Maya J", "03");
+
+        Assert.Equal("03", seat.AvatarId);
+        Assert.Equal("Maya J", seat.Name);
+        Assert.Single(table.Seats);
+    }
+
+    [Theory]
+    [InlineData("99")]
+    [InlineData("../01")]
+    [InlineData("")]
+    public void Sit_refuses_an_avatar_that_is_not_in_the_pack(string avatarId)
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+
+        Assert.Throws<TableRuleException>(() => table.Sit(Maya, "Maya", avatarId));
+        Assert.Empty(table.Seats);
+    }
+
+    [Fact]
+    public void A_table_without_a_pack_only_allows_initials()
+    {
+        var table = OpenTable();
+
+        Assert.Throws<TableRuleException>(() => table.ChangeAvatar(Maya, "01"));
+        Assert.Null(table.ChangeAvatar(Maya, null).AvatarId);
+    }
+
+    [Fact]
+    public void ChangeAvatar_swaps_the_avatar_and_keeps_the_seat()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+        table.Sit(Dealer, "Kyle");
+        var before = table.Sit(Maya, "Maya", "01");
+        table.Play(Maya, "5");
+
+        var after = table.ChangeAvatar(Maya, "03");
+
+        Assert.Equal("03", after.AvatarId);
+        Assert.Equal(before.Position, after.Position);
+        Assert.Equal("Maya", after.Name);
+        Assert.Equal("5", table.PlayedCard(Maya)?.Label);
+    }
+
+    [Fact]
+    public void ChangeAvatar_to_null_goes_back_to_initials()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+        table.Sit(Maya, "Maya", "01");
+
+        Assert.Null(table.ChangeAvatar(Maya, null).AvatarId);
+    }
+
+    [Fact]
+    public void ChangeAvatar_needs_a_seat_and_a_known_avatar()
+    {
+        var table = Table.Open("K7QM-2XR", "Sprint refinement", DeckType.Fibonacci, Dealer, TestAvatars.Regulars);
+        table.Sit(Maya, "Maya", "01");
+
+        Assert.Throws<TableRuleException>(() => table.ChangeAvatar(Guid.NewGuid(), "02"));
+        Assert.Throws<TableRuleException>(() => table.ChangeAvatar(Maya, "99"));
+        Assert.Equal("01", table.Seats.Single().AvatarId);
+    }
 }

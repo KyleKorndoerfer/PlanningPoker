@@ -15,7 +15,7 @@ public class TableServiceTests
 
     public TableServiceTests()
     {
-        _service = new TableService(_time);
+        _service = new TableService(_time, TestAvatars.Catalog);
         _code = _service.Open("Sprint refinement", DeckType.Fibonacci, Dealer);
         _service.Sit(_code, Dealer, "Kyle");
         _service.Sit(_code, Maya, "Maya");
@@ -374,7 +374,7 @@ public class TableServiceTests
     [Fact]
     public async Task Many_players_playing_at_once_all_land()
     {
-        var service = new TableService(_time);
+        var service = new TableService(_time, TestAvatars.Catalog);
         var dealer = Guid.NewGuid();
         var code = service.Open("Busy table", DeckType.Fibonacci, dealer);
         var players = Enumerable.Range(0, Table.MaxSeats).Select(_ => Guid.NewGuid()).ToList();
@@ -389,4 +389,50 @@ public class TableServiceTests
         Assert.Equal(Table.MaxSeats, view.Seats.Count);
         Assert.Equal(Table.MaxSeats, view.PlayedCount);
     }
+
+    [Fact]
+    public void New_tables_use_the_default_avatar_pack()
+    {
+        var view = _service.View(_code, Maya)!;
+
+        Assert.Same(TestAvatars.Regulars, view.AvatarPack);
+    }
+
+    [Fact]
+    public void View_resolves_avatar_urls_and_shows_initials_otherwise()
+    {
+        _service.Sit(_code, Maya, "Maya", "02");
+
+        var kylesView = _service.View(_code, Dealer)!;
+
+        Assert.Equal("/avatars/regulars/02.svg", kylesView.Seats.Single(s => s.Name == "Maya").AvatarUrl);
+        Assert.Null(kylesView.Seats.Single(s => s.IsYou).AvatarUrl);
+        Assert.Null(kylesView.YourAvatarId);
+        Assert.Equal("02", _service.View(_code, Maya)!.YourAvatarId);
+    }
+
+    [Fact]
+    public void ChangeAvatar_tells_every_watcher()
+    {
+        var kyleNotified = 0;
+        using var kylesPage = _service.Watch(_code, Dealer, () => kyleNotified++);
+        var before = _service.View(_code, Dealer)!.Version;
+
+        _service.ChangeAvatar(_code, Maya, "03");
+
+        var after = _service.View(_code, Dealer)!;
+        Assert.Equal(1, kyleNotified);
+        Assert.True(after.Version > before);
+        Assert.Equal("/avatars/regulars/03.svg", after.Seats.Single(s => s.Name == "Maya").AvatarUrl);
+    }
+
+    [Fact]
+    public void Unknown_avatars_are_refused_with_a_friendly_message()
+    {
+        var ex = Assert.Throws<TableRuleException>(() => _service.Sit(_code, Maya, "Maya", "99"));
+        Assert.Throws<TableRuleException>(() => _service.ChangeAvatar(_code, Maya, "../01"));
+
+        Assert.Contains("avatar", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }
+

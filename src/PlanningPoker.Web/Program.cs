@@ -3,11 +3,14 @@ using PlanningPoker.Core.Rooms;
 using PlanningPoker.Web.Components;
 using PlanningPoker.Web.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Avatar packs from wwwroot/avatars/packs.json; a broken manifest stops the app here.
+builder.AddAvatarCatalog();
 
 // Tables live in memory, shared by every player's circuit.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -21,7 +24,7 @@ builder.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPr
 // App Service pings this to check the app is alive (see docs/deploy-azure.md).
 builder.Services.AddHealthChecks();
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

@@ -1,3 +1,4 @@
+using PlanningPoker.Core.Avatars;
 using PlanningPoker.Core.Decks;
 
 namespace PlanningPoker.Core.Tables;
@@ -22,12 +23,13 @@ public sealed class Table
     private readonly Seat?[] _seats = new Seat?[MaxSeats];
     private readonly Dictionary<Guid, Card> _played = [];
 
-    private Table(string code, string name, Deck deck, Guid dealerId)
+    private Table(string code, string name, Deck deck, Guid dealerId, AvatarPack? avatarPack)
     {
         Code = code;
         Name = name;
         Deck = deck;
         DealerId = dealerId;
+        AvatarPack = avatarPack;
     }
 
     /// <summary>The short code people type to join, such as K7QM-2XR. See <see cref="Rooms.RoomCode"/>.</summary>
@@ -36,6 +38,9 @@ public sealed class Table
     public string Name { get; }
 
     public Deck Deck { get; }
+
+    /// <summary>The avatars players at this table can pick from, or null if the table offers none (initials only).</summary>
+    public AvatarPack? AvatarPack { get; }
 
     /// <summary>The player who controls the reveal and the next deal. Passes on if they leave.</summary>
     public Guid DealerId { get; private set; }
@@ -51,7 +56,7 @@ public sealed class Table
     public bool IsFull => _seats.All(s => s is not null);
 
     /// <summary>Opens a new table. The dealer is not seated yet; they still need to enter a name and sit.</summary>
-    public static Table Open(string code, string name, DeckType deckType, Guid dealerId)
+    public static Table Open(string code, string name, DeckType deckType, Guid dealerId, AvatarPack? avatarPack = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
 
@@ -66,7 +71,7 @@ public sealed class Table
             throw new TableRuleException($"Table names can be at most {MaxTableNameLength} characters.");
         }
 
-        return new Table(code.Trim().ToUpperInvariant(), cleanName, Deck.For(deckType), dealerId);
+        return new Table(code.Trim().ToUpperInvariant(), cleanName, Deck.For(deckType), dealerId, avatarPack);
     }
 
     public bool IsDealer(Guid playerId) => playerId == DealerId;
@@ -84,16 +89,18 @@ public sealed class Table
     public int PlayedCount => _played.Count;
 
     /// <summary>
-    /// Seats a player in the lowest free seat, or renames them if they are already seated.
+    /// Seats a player in the lowest free seat, or renames them (and sets their avatar) if they are
+    /// already seated. <paramref name="avatarId"/> must be in the table's pack; null shows initials.
     /// </summary>
-    public Seat Sit(Guid playerId, string name)
+    public Seat Sit(Guid playerId, string name, string? avatarId = null)
     {
         var cleanName = CleanName(name);
+        RequireAvatar(avatarId);
 
-        var existing = FindSeat(playerId);
+        Seat? existing = FindSeat(playerId);
         if (existing is not null)
         {
-            var renamed = existing with { Name = cleanName };
+            Seat renamed = existing with { Name = cleanName, AvatarId = avatarId };
             _seats[existing.Position] = renamed;
             return renamed;
         }
@@ -104,9 +111,25 @@ public sealed class Table
             throw new TableRuleException($"All {MaxSeats} seats at this table are taken.");
         }
 
-        var seat = new Seat(free, playerId, cleanName);
+        var seat = new Seat(free, playerId, cleanName, avatarId);
         _seats[free] = seat;
+
         return seat;
+    }
+
+    /// <summary>
+    /// Changes a seated player's avatar. <paramref name="avatarId"/> must be in the table's pack;
+    /// null goes back to initials.
+    /// </summary>
+    public Seat ChangeAvatar(Guid playerId, string? avatarId)
+    {
+        Seat seat = FindSeat(playerId) ?? throw new TableRuleException("Take a seat before choosing an avatar.");
+        RequireAvatar(avatarId);
+
+        Seat changed = seat with { AvatarId = avatarId };
+        _seats[seat.Position] = changed;
+
+        return changed;
     }
 
     /// <summary>
@@ -115,7 +138,7 @@ public sealed class Table
     /// </summary>
     public void Leave(Guid playerId)
     {
-        var seat = FindSeat(playerId);
+        Seat? seat = FindSeat(playerId);
         if (seat is null)
         {
             return;
@@ -140,7 +163,7 @@ public sealed class Table
         ArgumentNullException.ThrowIfNull(canDeal);
 
         var from = FindSeat(DealerId)?.Position ?? MaxSeats - 1;
-        var next = NextSeatClockwise(from, s => s.PlayerId != DealerId && canDeal(s.PlayerId));
+        Seat? next = NextSeatClockwise(from, s => s.PlayerId != DealerId && canDeal(s.PlayerId));
         if (next is null)
         {
             return false;
@@ -159,7 +182,7 @@ public sealed class Table
             throw new TableRuleException("Cards are already face up. Wait for the dealer to deal a new round.");
         }
 
-        var card = Deck.Find(cardLabel)
+        Card card = Deck.Find(cardLabel)
             ?? throw new TableRuleException($"'{cardLabel}' is not a card in the {Deck.DisplayName} deck.");
         _played[playerId] = card;
     }
@@ -225,6 +248,14 @@ public sealed class Table
         if (!IsDealer(playerId))
         {
             throw new TableRuleException($"Only the dealer can {action}.");
+        }
+    }
+
+    private void RequireAvatar(string? avatarId)
+    {
+        if (avatarId is not null && AvatarPack?.Contains(avatarId) != true)
+        {
+            throw new TableRuleException("That avatar isn't available at this table. Pick another one, or use your initials.");
         }
     }
 

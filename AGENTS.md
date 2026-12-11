@@ -6,7 +6,7 @@ Guide for anyone, human or AI, working in this repository. Read it before changi
 
 A planning poker website that looks and feels like a casino card table. Someone opens a
 table and picks a deck (Fibonacci 0–21 or T-shirt XS–XL). Others join by room code or
-invite link, enter a name, and take a seat (up to 12). Everyone plays a card face down;
+invite link, enter a name, optionally pick an avatar, and take a seat (up to 12). Everyone plays a card face down;
 the dealer reveals, the table shows the average (or most common size), a suggested
 estimate and a chip stack per value, and then deals a new round.
 
@@ -31,7 +31,8 @@ The look is original. Do not copy the branding, logos or artwork of any real cas
 ### Dependency rules
 
 - **No npm, no JavaScript frameworks, no CSS frameworks, no CDN scripts.** The only
-  JavaScript is what the Blazor framework ships, plus the template's `ReconnectModal.razor.js`.
+  JavaScript is what the Blazor framework ships, plus the template's `ReconnectModal.razor.js` and
+  the avatar picker's `AvatarPicker.razor.js` (opens the dialog, writes the avatar cookie).
   If a feature truly needs JS interop, keep it to a small file in this repo and say why in the PR.
 - Every NuGet version lives in `Directory.Packages.props` (central package management).
   Add a package only when the framework cannot reasonably do the job, and explain it in the PR.
@@ -60,6 +61,8 @@ infra/
   main.bicepparam               Values for main.bicep (app name, size, extra app settings)
 src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
+    Avatars/                    AvatarCatalog (packs from packs.json, builds image URLs), AvatarPack,
+                                AvatarOption, PackAttribution
     Decks/                      Deck, Card, DeckType
     Tables/                     Table (seats, dealer, play, reveal, deal), RoundResult, TableRuleException
     Rooms/                      TableService (in-memory tables, locking, presence, cleanup),
@@ -68,14 +71,22 @@ src/
   PlanningPoker.Web/            Blazor Web App (Interactive Server)
     Components/Pages/           Routable pages: Home (lobby, "/") and TablePage ("/t/{code}")
     Components/Shared/          PokerTable (header, felt, seats), CenterPot (reveal, results, chips),
-                                PlayerHand, JoinSeat, Avatar, ChipLogo
+                                PlayerHand, JoinSeat, SeatAvatar (initials with the avatar on top),
+                                AvatarPicker (modal dialog), ChipLogo
     Components/Layout/          Layout and the reconnect modal
     Services/                   Web-only code: PlayerCookie, CurrentPlayer, CircuitPresence,
-                                SecurityHeaders, SeatLayout, SeatStyle, IdleTableSweeper
+                                SecurityHeaders, SeatLayout, SeatStyle, IdleTableSweeper,
+                                AvatarCatalogSetup (AddAvatarCatalog), AvatarMemory (pp_avatar)
     wwwroot/                    Static assets (app.css)
+      avatars/                  Avatar packs: packs.json manifest and one folder of images per pack
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
+tools/
+  avatars/                      Avatar art generator for the default pack; see tools/avatars/README.md
 ```
+
+`tools/` holds developer utilities that are not part of the solution build. Each folder has its own
+README; for the avatar art, read [tools/avatars/README.md](tools/avatars/README.md).
 
 ## Architecture
 
@@ -100,6 +111,21 @@ tests/
   SameSite=Lax cookie (`pp_player`, 30 days). `App.razor` reads it during the first request and
   passes it to `Routes`, which cascades a `CurrentPlayer` to every page. There is no sign-in:
   a new browser or cleared cookies means a new player. Never put the id in markup or URLs.
+- **Avatars.** `builder.AddAvatarCatalog()` reads `wwwroot/avatars/packs.json` once at startup into
+  the `AvatarCatalog` singleton; a missing or invalid manifest stops the app there. Every table
+  gets the default pack when it opens (choosing a pack per table is a later feature). Seats store
+  only an avatar id; `TableView` resolves it to `SeatView.AvatarUrl` on the server, and
+  `AvatarCatalog` is the only code that builds avatar URLs. `SeatAvatar` always draws the
+  initials and lays the image on top; an image that fails to load is removed (`@onerror`), so the
+  initials show. Hovering an avatar shows the player's name. Players pick an avatar on the join
+  page, or later by clicking their own seat, which goes through `TablePage.Act` like other actions.
+  How to make or add packs: [tools/avatars/README.md](tools/avatars/README.md).
+- **Last avatar choice.** The `pp_avatar` cookie (`packId/avatarId`, 30 days, SameSite=Lax) is
+  written in the browser by `AvatarPicker.razor.js` whenever a player picks an avatar, and cleared
+  when they pick initials. `App.razor` reads it on the first request and passes it through
+  `Routes` to the scoped `AvatarMemory`. The join page preselects it only if it belongs to the
+  table's pack. It is not HttpOnly because the page writes it; it holds nothing secret and is
+  always checked against the pack before use.
 - **Every page is Interactive Server** (set once on `Routes` in `App.razor`). The invite link is
   simply `/t/{code}`; `TablePage` shows `JoinSeat` until you are seated.
 - **Watch in `OnAfterRender(firstRender)`**, not `OnInitialized`: pages are prerendered first, and
@@ -117,8 +143,12 @@ tests/
   message, and refreshes. Keep new table actions on that path.
 - **Seat layout** (`SeatLayout`) spreads the seated players evenly around the oval with you at
   the bottom, clockwise in seat order, so each player sees the table from their own chair.
-- **The only JS interop** is `navigator.clipboard.writeText` for "Copy invite link", called
+- **JS interop** is kept to two places. "Copy invite link" calls `navigator.clipboard.writeText`
   directly through `IJSRuntime`; the link is also shown in a read-only field as a fallback.
+  `AvatarPicker` imports its collocated module `AvatarPicker.razor.js` for `showModal` (Blazor
+  cannot open a `<dialog>` as a modal) and `remember` (writes `pp_avatar`). The dialog closes
+  without script: its buttons sit in a `<form method="dialog">`, and Esc is native. Wrap every
+  interop call in a `try`/`catch` for `JSException` and `JSDisconnectedException`.
 - **Security headers.** `SecurityHeaders` adds a strict Content Security Policy (scripts, styles,
   fonts and connections from this site only; no inline scripts) plus nosniff, no-referrer and
   frame-ancestors 'none'. Inline `style` attributes are allowed because seat positions use them.
@@ -150,6 +180,9 @@ tests/
 - Fibonacci: average of the counted cards; the suggestion is the deck card nearest the average,
   rounding up on a tie. T-shirt: no average; the suggestion is the most common size, larger size on a tie.
 - Agreement is measured in deck steps: same card = consensus, neighbouring cards = close, more = wide.
+- Each table has an avatar pack (`Table.AvatarPack`, the default pack). A seat's avatar must be
+  in that pack, or null for initials; anything else is refused. Sitting again replaces the avatar,
+  and `ChangeAvatar` swaps it without touching the seat or the card played.
 - Rule violations throw `TableRuleException` with a message that is safe to show to players.
 - `Table` is not thread-safe. The service that owns tables must serialize calls per table.
 

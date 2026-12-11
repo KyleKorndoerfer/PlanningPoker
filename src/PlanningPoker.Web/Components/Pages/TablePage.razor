@@ -25,6 +25,7 @@ else
                 OnTakeBack="() => Act(() => Tables.TakeBack(code!, Player.Id))"
                 OnReveal="() => Act(() => Tables.Reveal(code!, Player.Id))"
                 OnDeal="() => Act(() => Tables.DealNewRound(code!, Player.Id))"
+                OnChangeAvatar="avatarId => Act(() => Tables.ChangeAvatar(code!, Player.Id, avatarId))"
                 OnLeave="Leave" />
 }
 
@@ -74,7 +75,7 @@ else
         StateHasChanged();
     }
 
-    private void Sit(string name) => Act(() => Tables.Sit(code!, Player.Id, name));
+    private void Sit(JoinSeat.SitRequest request) => Act(() => Tables.Sit(code!, Player.Id, request.Name, request.AvatarId));
 
     /// <summary>
     /// Runs one table action. A broken rule shows its message instead of crashing the page;

@@ -26,6 +26,52 @@ h1 {
     color: var(--text-muted);
 }
 
+.seated ::deep .seat-avatar {
+    --avatar-size: 30px;
+    --avatar-border: 2px;
+    border-color: var(--gold);
+    box-shadow: none;
+}
+
+.avatar-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--ink);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    --avatar-size: 56px;
+}
+
+.avatar-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.avatar-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.optional {
+    font-weight: 400;
+    color: var(--text-faint);
+}
+
+.avatar-hint {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.btn.small {
+    height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
 .btn-gold {
     height: 52px;
     font-size: 17px;

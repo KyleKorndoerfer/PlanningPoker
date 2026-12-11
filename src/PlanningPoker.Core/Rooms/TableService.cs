@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using PlanningPoker.Core.Avatars;
 using PlanningPoker.Core.Decks;
 using PlanningPoker.Core.Tables;
 
@@ -20,16 +21,20 @@ public sealed class TableService
 
     private readonly ConcurrentDictionary<string, Room> _rooms = new(StringComparer.Ordinal);
     private readonly TimeProvider _time;
+    private readonly AvatarCatalog _avatars;
 
-    public TableService(TimeProvider time)
+    public TableService(TimeProvider time, AvatarCatalog avatars)
     {
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(avatars);
+
         _time = time;
+        _avatars = avatars;
     }
 
     public int OpenTableCount => _rooms.Count;
 
-    /// <summary>Opens a table and returns its room code. The caller becomes the dealer.</summary>
+    /// <summary>Opens a table with the default avatar pack and returns its room code. The caller becomes the dealer.</summary>
     public string Open(string name, DeckType deckType, Guid dealerId)
     {
         if (_rooms.Count >= MaxOpenTables)
@@ -40,7 +45,7 @@ public sealed class TableService
         while (true)
         {
             var code = RoomCode.Generate();
-            var table = Table.Open(code, name, deckType, dealerId);
+            var table = Table.Open(code, name, deckType, dealerId, _avatars.Default);
             if (_rooms.TryAdd(code, new Room(table, _time.GetUtcNow())))
             {
                 return code;
@@ -55,18 +60,24 @@ public sealed class TableService
     /// <summary>The table as <paramref name="viewerId"/> may see it, or null if there is no such table.</summary>
     public TableView? View(string code, Guid viewerId)
     {
-        if (!TryGetRoom(code, out var room))
+        if (!TryGetRoom(code, out Room? room))
         {
             return null;
         }
 
         lock (room.Gate)
         {
-            return room.IsClosed ? null : TableView.For(room.Table, viewerId, room.IsConnected, room.Version);
+            return room.IsClosed ? null : TableView.For(room.Table, viewerId, room.IsConnected, _avatars, room.Version);
         }
     }
 
-    public void Sit(string code, Guid playerId, string name) => Change(code, t => t.Sit(playerId, name));
+    /// <summary>Seats a player, or renames them and sets their avatar if already seated. A null avatar shows initials.</summary>
+    public void Sit(string code, Guid playerId, string name, string? avatarId = null) =>
+        Change(code, t => t.Sit(playerId, name, avatarId));
+
+    /// <summary>Changes a seated player's avatar; null goes back to initials. Everyone at the table sees the change.</summary>
+    public void ChangeAvatar(string code, Guid playerId, string? avatarId) =>
+        Change(code, t => t.ChangeAvatar(playerId, avatarId));
 
     public void Leave(string code, Guid playerId) => Change(code, t => t.Leave(playerId));
 
@@ -92,7 +103,7 @@ public sealed class TableService
     public TableConnection Watch(string code, Guid playerId, Action onChanged)
     {
         ArgumentNullException.ThrowIfNull(onChanged);
-        if (!TryGetRoom(code, out var room))
+        if (!TryGetRoom(code, out Room? room))
         {
             throw new TableRuleException("This table has closed.");
         }
@@ -123,14 +134,14 @@ public sealed class TableService
     /// </summary>
     public int PassDealerFromAwayDealers(TimeSpan after)
     {
-        var now = _time.GetUtcNow();
+        DateTimeOffset now = _time.GetUtcNow();
         var passed = 0;
-        foreach (var room in _rooms.Values)
+        foreach (Room room in _rooms.Values)
         {
             Action[] notify;
             lock (room.Gate)
             {
-                var dealer = room.Table.DealerId;
+                Guid dealer = room.Table.DealerId;
                 if (room.IsClosed
                     || room.IsConnected(dealer)
                     || now - room.AwaySince(dealer, now) <= after
@@ -157,9 +168,9 @@ public sealed class TableService
     /// </summary>
     public int RemoveAwayPlayers(TimeSpan grace)
     {
-        var now = _time.GetUtcNow();
+        DateTimeOffset now = _time.GetUtcNow();
         var removed = 0;
-        foreach (var room in _rooms.Values)
+        foreach (Room room in _rooms.Values)
         {
             Action[] notify;
             lock (room.Gate)
@@ -172,7 +183,7 @@ public sealed class TableService
                     continue;
                 }
 
-                foreach (var seat in gone)
+                foreach (Seat? seat in gone)
                 {
                     room.Table.Leave(seat.PlayerId);
                     room.Forget(seat.PlayerId);
@@ -197,7 +208,7 @@ public sealed class TableService
     /// </summary>
     public int CloseIdleTables(TimeSpan idleFor, TimeSpan maxQuiet)
     {
-        var now = _time.GetUtcNow();
+        DateTimeOffset now = _time.GetUtcNow();
         var closed = 0;
         foreach (var (code, room) in _rooms)
         {
@@ -209,7 +220,7 @@ public sealed class TableService
                     room.LastPresence = now;
                 }
 
-                var lastUsed = room.LastChange > room.LastPresence ? room.LastChange : room.LastPresence;
+                DateTimeOffset lastUsed = room.LastChange > room.LastPresence ? room.LastChange : room.LastPresence;
                 var idle = !room.AnyoneOnline && now - lastUsed > idleFor;
                 var quiet = now - room.LastChange > maxQuiet;
                 if (!idle && !quiet)

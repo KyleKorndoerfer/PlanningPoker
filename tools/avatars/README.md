@@ -70,7 +70,26 @@ waistcoat colour 6 times, the hair colours are spread out, and 7 busts have bear
 ## Adding another pack
 
 A pack is a folder under `src/PlanningPoker.Web/wwwroot/avatars/` plus an entry in
-`packs.json` with its `id`, `name`, `folder`, `avatars` (each an `id` and `file`) and, for
-art made by someone else, an `attribution` (`text`, `author`, `authorUrl`, `license`,
-`licenseUrl`, `sourceUrl`). The avatar picker shows the attribution as a credit line.
-Check that the art's licence allows use in this project before adding it.
+`packs.json`. `defaultPack` names the pack every new table uses. Each pack entry has:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Stable id, stored in the `pp_avatar` cookie as `packId/avatarId`. Never rename it once in use. |
+| `name` | Shown at the top of the avatar picker, for example "Casino regulars pack". |
+| `folder` | The pack's folder under `wwwroot/avatars/`. |
+| `avatars` | The pictures in picker order, each an `id` and a `file` (the file name in the folder). |
+| `attribution` | `null` for art made for this site. For anyone else's art: `text` (required), and optionally `author`, `authorUrl`, `license`, `licenseUrl` and `sourceUrl`. The picker shows it as a credit line with links. |
+
+The app checks the manifest when it starts and refuses to start if it is wrong:
+
+- the default pack must exist, and no pack or avatar id may appear twice;
+- ids, folders and file names may only use letters, digits, `.`, `-` and `_`, may not start with
+  `.`, and are at most 64 characters (they end up in URLs and in the cookie);
+- attribution links must be absolute `http` or `https` URLs.
+
+`AvatarCatalogTests` also loads the real `packs.json` and fails if any listed image file is
+missing, so `dotnet test` catches a typo before the app does.
+
+Pictures should be square, look right inside a circle, and still read at 30 to 48 pixels.
+Transparent backgrounds are fine: seats paint the seat colour behind them. Check that the art's
+licence allows use in this project before adding it, and fill in `attribution` if it asks for credit.

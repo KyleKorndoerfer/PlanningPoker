@@ -25,16 +25,28 @@ public sealed partial class IdleTableSweeper(
         using var timer = new PeriodicTimer(every, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            tables.PassDealerFromAwayDealers(dealerHandoff);
-            var freed = tables.RemoveAwayPlayers(awayGrace);
-            var closed = tables.CloseIdleTables(idleFor, maxQuiet);
-            if (freed > 0 || closed > 0)
+            try
             {
-                LogSwept(freed, closed, tables.OpenTableCount);
+                tables.PassDealerFromAwayDealers(dealerHandoff);
+                int freed = tables.RemoveAwayPlayers(awayGrace);
+                int closed = tables.CloseIdleTables(idleFor, maxQuiet);
+                if (freed > 0 || closed > 0)
+                {
+                    LogSwept(freed, closed, tables.OpenTableCount);
+                }
+            }
+            catch (Exception ex)
+            {
+                // An error that escapes a background service stops the whole site, which would
+                // close every table. Log it and try again on the next tick.
+                LogSweepFailed(ex);
             }
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Freed {Freed} seats and closed {Closed} tables; {Open} still open.")]
     private partial void LogSwept(int freed, int closed, int open);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A table sweep failed; trying again on the next one.")]
+    private partial void LogSweepFailed(Exception ex);
 }

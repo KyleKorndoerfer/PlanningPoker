@@ -55,7 +55,7 @@ else
         {
             try
             {
-                watch = Tables.Watch(code, Player.Id, () => _ = InvokeAsync(Refresh));
+                watch = Tables.Watch(code, Player.Id, () => _ = RefreshFromWatcher());
                 Presence.Track(watch);
 
                 // Something may have changed between the first render and starting to watch.
@@ -73,6 +73,22 @@ else
     {
         view = code is null ? null : Tables.View(code, Player.Id);
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// Refreshes after someone else's change. Nothing awaits this call, so an error would vanish;
+    /// handing it to Blazor logs it and shows the player the usual "Something went wrong" bar.
+    /// </summary>
+    private async Task RefreshFromWatcher()
+    {
+        try
+        {
+            await InvokeAsync(Refresh);
+        }
+        catch (Exception ex)
+        {
+            await DispatchExceptionAsync(ex);
+        }
     }
 
     private void Sit(JoinSeat.SitRequest request) => Act(() => Tables.Sit(code!, Player.Id, request.Name, request.AvatarId));

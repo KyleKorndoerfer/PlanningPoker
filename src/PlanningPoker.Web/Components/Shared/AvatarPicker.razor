@@ -2,6 +2,7 @@
 @inject AvatarCatalog Catalog
 @inject AvatarMemory Memory
 @inject IJSRuntime JS
+@inject ILogger<AvatarPicker> Logger
 
 @* Native modal dialog. The Cancel and "Use this" buttons sit in a method="dialog" form, so the
    browser closes the dialog itself; Esc closes it too. *@
@@ -120,6 +121,10 @@
         {
             // Script blocked or the tab went away: leave the picker shut rather than half open.
             isOpen = false;
+            if (ex is JSException)
+            {
+                LogPickerFailed(Logger, ex);
+            }
         }
     }
 
@@ -158,4 +163,9 @@
             }
         }
     }
+
+    // Takes the logger as a parameter because the log generator only finds fields, and @inject
+    // makes a property.
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The avatar picker could not be opened.")]
+    private static partial void LogPickerFailed(ILogger logger, Exception ex);
 }

@@ -15,8 +15,11 @@ the repo holds Azure credentials.
 | Web app `<appName>` | .NET 11, HTTPS only, TLS 1.2+, FTP off, WebSockets on, Always On, HTTP/2, health check on `/healthz`, ARR affinity on |
 | Publishing policies | Username/password publishing (FTP and the deployment site) turned off; deploys use your Microsoft Entra sign-in |
 | Logging | App and HTTP logs kept on the app's file system for 3 days, so log tailing works |
+| Log Analytics workspace `log-<appName>` | Stores the telemetry: kept 30 days, at most 0.15 GB a day |
+| Application Insights `appi-<appName>` | Where you read errors and traces; the app gets its connection string as an app setting |
+| Exception alert and action group | Only if you supply an email address (see step 2) |
 
-There is no database, storage account or other service: tables live in the app's memory.
+There is no database or storage account: tables live in the app's memory.
 
 **Why Basic (B1) and not Free (F1):** the Free tier has no Always On, so the app would be
 unloaded after a quiet spell, wiping every open table and stopping the background sweeper.
@@ -57,6 +60,13 @@ az group create --name $RG --location $LOCATION
 
 ## 2. Preview, then deploy the infrastructure
 
+To get an email when the app logs an exception, set the address first. It is read from your shell
+so it stays out of the repo. Leave it unset for no alert:
+
+```bash
+export ALERT_EMAIL=<your address>
+```
+
 `what-if` shows what would be created or changed without changing anything:
 
 ```bash
@@ -71,6 +81,10 @@ az deployment group create --resource-group $RG --parameters infra/main.biceppar
 
 The output includes `appUrl`. Re-running the same command later is safe: Bicep only changes
 what differs from the template.
+
+With an alert address set, Azure emails it to say it was added to an action group. The alert rule
+has a small monthly charge; the
+[Azure Monitor pricing page](https://azure.microsoft.com/pricing/details/monitor/) has the rate.
 
 ## 3. Build and deploy the app
 
@@ -92,6 +106,37 @@ curl https://$APP.azurewebsites.net/healthz    # prints Healthy
 
 Then open the site, open a table, and join it from a second browser (or a private window)
 using the invite link.
+
+Within a few minutes the visit shows up in Application Insights (next section).
+
+## Errors and traces
+
+In the portal, open `appi-<appName>`. **Failures** groups exceptions and failed requests, and
+**Logs** takes queries. Exceptions from the last day, newest first:
+
+```kusto
+exceptions
+| where timestamp > ago(1d)
+| project timestamp, severityLevel, type, outerMessage, operation_Name, details
+| order by timestamp desc
+```
+
+- **What is sent:** unhandled errors from requests and from Blazor, errors the app logs itself,
+  warnings, the app's own information messages, and a trace of each request and page event.
+  Health checks are left out. Blazor can record one error more than once.
+- **What is not sent:** errors while the app is starting, such as a missing avatar manifest. See
+  those with `az webapp log tail`.
+- **Room codes are visible:** page addresses are recorded, so anyone who can read the telemetry can
+  see them. They stop working when the table closes.
+- **The alert** checks every 15 minutes and emails once when exceptions at Error level appear. It
+  emails again only after things have been quiet long enough for it to clear.
+- **Retention and the daily cap** are `telemetryRetentionDays` and `telemetryDailyCapGb` in
+  `infra/main.bicepparam`. When the cap is reached, nothing more is collected that day, exceptions
+  included, so it is there for runaways and not for everyday cost control.
+- **Sampling is off**: every trace is kept. `Microsoft.OpenTelemetry` 1.2.0
+  [ignores the sampling settings](https://github.com/microsoft/opentelemetry-distro-dotnet/issues/187).
+  Once a stable release fixes that, turn it on by adding `Telemetry__SamplingRatio: '0.2'` (keep
+  20%) to `extraAppSettings`. Exceptions and logs are kept either way.
 
 ## Day-to-day commands
 

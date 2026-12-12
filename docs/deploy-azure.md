@@ -30,52 +30,80 @@ Check current prices for your region on the
 
 1. Install the Azure CLI (it includes Bicep) and sign in:
 
-   ```bash
+   ```shell
    az login
    az account set --subscription "<subscription name or id>"   # if you have more than one
    ```
+
+   Unless marked **Bash** or **PowerShell**, terminal commands below work in either shell.
 
 2. Edit [`infra/main.bicepparam`](../infra/main.bicepparam) and set `appName`. It must be
    unique across Azure because it becomes `https://<appName>.azurewebsites.net`.
 
 3. Set shell variables used below:
 
+    **Bash:**
+
    ```bash
-   RG=rg-planningpoker
-   LOCATION=eastus2
-   APP=<the appName you chose>
+   RG='rg-planningpoker'
+   LOCATION='eastus2'
+   APP='replace-with-your-app-name'
+   ```
+
+   **PowerShell:**
+
+   ```powershell
+   $RG = 'rg-planningpoker'
+   $LOCATION = 'eastus2'
+   $APP = 'replace-with-your-app-name'
    ```
 
 4. Confirm your region offers .NET 11 on Linux:
+
+   **Bash:**
 
    ```bash
    az webapp list-runtimes --os linux --output tsv | grep -i dotnet
    ```
 
+   **PowerShell:**
+
+   ```powershell
+   az webapp list-runtimes --os linux --output tsv | Select-String -Pattern 'dotnet'
+   ```
+
 ## 1. Create the resource group
 
-```bash
+```shell
 az group create --name $RG --location $LOCATION
 ```
 
 ## 2. Preview, then deploy the infrastructure
 
 To get an email when the app logs an exception, set the address first. It is read from your shell
-so it stays out of the repo. Leave it unset for no alert:
+so it stays out of the repo. Leave it unset for no alert.
+
+***Bash:**
 
 ```bash
 export ALERT_EMAIL=<your address>
 ```
 
+**PowerShell:**
+
+```powershell
+$env:ALERT_EMAIL = 'you@example.com'
+```
+
 `what-if` shows what would be created or changed without changing anything:
 
-```bash
+```shell
 az deployment group what-if --resource-group $RG --parameters infra/main.bicepparam
 ```
 
 When it looks right:
 
-```bash
+```shell
 az deployment group create --resource-group $RG --parameters infra/main.bicepparam
 ```
 
@@ -88,11 +116,30 @@ has a small monthly charge; the
 
 ## 3. Build and deploy the app
 
-```bash
+Build and publish the app (the same in either shell):
+
+```shell
 dotnet test
 dotnet publish src/PlanningPoker.Web -c Release -o ./publish
-(cd publish && zip -r ../app.zip .)
+```
 
+Create the deployment archive:
+
+**Bash:**
+
+```bash
+(cd publish && zip -r ../app.zip .)
+```
+
+**PowerShell:**
+
+```powershell
+Compress-Archive -Path .\publish\* -DestinationPath .\app.zip -Force
+```
+
+Deploy the archive (the same in either shell):
+
+```shell
 az webapp deploy --resource-group $RG --name $APP --src-path app.zip --type zip
 ```
 
@@ -100,8 +147,16 @@ az webapp deploy --resource-group $RG --name $APP --src-path app.zip --type zip
 
 ## 4. Check it
 
+**Bash:**
+
 ```bash
-curl https://$APP.azurewebsites.net/healthz    # prints Healthy
+curl "https://$APP.azurewebsites.net/healthz"    # prints Healthy
+```
+
+**PowerShell:**
+
+``powershell
+Invoke-RestMethod -Uri "https://${APP}.azurewebsites.net/healthz"    # prints Healthy
 ```
 
 Then open the site, open a table, and join it from a second browser (or a private window)
@@ -140,7 +195,9 @@ exceptions
 
 ## Day-to-day commands
 
-```bash
+The commands below are the same in Bash and PowerShell:
+
+```shell
 # Live logs (Ctrl+C to stop)
 az webapp log tail --resource-group $RG --name $APP
 
@@ -151,12 +208,10 @@ az webapp restart --resource-group $RG --name $APP
 az webapp config appsettings list --resource-group $RG --name $APP --output table
 
 # Try a different table timing without redeploying, for example a 45-minute idle timeout
-az webapp config appsettings set --resource-group $RG --name $APP \
-  --settings Tables__IdleTimeout=00:45:00
+az webapp config appsettings set --resource-group $RG --name $APP --settings Tables__IdleTimeout=00:45:00
 
 # Remove that override again
-az webapp config appsettings delete --resource-group $RG --name $APP \
-  --setting-names Tables__IdleTimeout
+az webapp config appsettings delete --resource-group $RG --name $APP --setting-names Tables__IdleTimeout
 ```
 
 Settings use a double underscore for each level of `appsettings.json` (`Tables:IdleTimeout`
@@ -191,6 +246,6 @@ rather than resizing in the portal.
 
 This deletes the resource group and everything in it, and cannot be undone:
 
-```bash
+```shell
 az group delete --name $RG
 ```

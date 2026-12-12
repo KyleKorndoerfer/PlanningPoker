@@ -5,6 +5,9 @@ using PlanningPoker.Web.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+// Errors, logs and traces go to Application Insights when a connection string is set.
+builder.AddTelemetry();
+
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

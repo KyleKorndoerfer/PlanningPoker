@@ -26,6 +26,7 @@ The look is original. Do not copy the branding, logos or artwork of any real cas
 | Styling | Plain CSS (`wwwroot/app.css` and component-scoped `.razor.css`) | No CSS framework; theme colours are CSS variables in `app.css` |
 | Fonts | System font stacks only | Nothing loaded from a font CDN |
 | Tests | xUnit v3 on Microsoft.Testing.Platform | |
+| Telemetry | `Microsoft.OpenTelemetry` sending to Application Insights | Microsoft's recommended OpenTelemetry package; off unless a connection string is set |
 | Hosting | Azure App Service, Linux, one instance | See `docs/deploy-azure.md` |
 
 ### Dependency rules
@@ -57,8 +58,9 @@ Directory.Packages.props        All NuGet package versions
 docs/
   deploy-azure.md               Step-by-step Azure App Service deployment (run by the owner)
 infra/
-  main.bicep                    Azure resources: Linux App Service plan, web app, publishing and log settings
-  main.bicepparam               Values for main.bicep (app name, size, extra app settings)
+  main.bicep                    Azure resources: Linux App Service plan, web app, publishing and log settings,
+                                Log Analytics workspace, Application Insights, optional exception alert
+  main.bicepparam               Values for main.bicep (app name, size, extra app settings, telemetry limits)
 src/
   PlanningPoker.Core/           Domain logic: decks, tables, seats, votes, results. No ASP.NET references.
     Avatars/                    AvatarCatalog (packs from packs.json, builds image URLs), AvatarPack,
@@ -76,7 +78,8 @@ src/
     Components/Layout/          Layout and the reconnect modal
     Services/                   Web-only code: PlayerCookie, CurrentPlayer, CircuitPresence,
                                 SecurityHeaders, SeatLayout, SeatStyle, IdleTableSweeper,
-                                AvatarCatalogSetup (AddAvatarCatalog), AvatarMemory (pp_avatar)
+                                AvatarCatalogSetup (AddAvatarCatalog), AvatarMemory (pp_avatar),
+                                TelemetrySetup (AddTelemetry)
     wwwroot/                    Static assets (app.css)
       avatars/                  Avatar packs: packs.json manifest and one folder of images per pack
 tests/
@@ -154,6 +157,15 @@ README; for the avatar art, read [tools/avatars/README.md](tools/avatars/README.
   frame-ancestors 'none'. Inline `style` attributes are allowed because seat positions use them.
   Do not add inline `<script>` blocks or `<ImportMap />`: the policy blocks them. Check the
   browser console for CSP errors after any change to `App.razor`.
+- **Telemetry.** `builder.AddTelemetry()` sends errors, logs and traces to Application Insights when
+  `APPLICATIONINSIGHTS_CONNECTION_STRING` is set (`main.bicep` sets it); without it, nothing is
+  collected. Unhandled request and circuit errors are logged by the framework. Log an exception
+  yourself only where the framework never sees it: a `catch` that carries on, or a task nobody
+  awaits (in a component, pass the error to `DispatchExceptionAsync`). Do not log expected cases such
+  as `TableRuleException`. `Logging:OpenTelemetry` in `appsettings.json` sets which levels are sent.
+- **Sampling is off** (`Telemetry:SamplingRatio` is 1.0) until a stable `Microsoft.OpenTelemetry`
+  honours it. Keep `EnableTraceBasedLogsSampler` false: the default drops exceptions. The comments in
+  `TelemetrySetup` say why.
 - **Health check:** `GET /healthz` returns `Healthy`; App Service uses it to restart a stuck app.
 - **Room codes** look like `K7QM-2XR`, come from a cryptographic random source, and use an
   alphabet without look-alike characters. `RoomCode.Normalize` accepts any case, spaces or no hyphen.
@@ -226,6 +238,8 @@ Before you call a change done, `dotnet build` and `dotnet test` must both pass w
 - Public members in Core get a short `///` summary when the name alone does not say it.
 - Tests: one test class per production class, in the matching folder. Name tests as
   sentences with underscores (`Find_ignores_case`). Arrange, act, assert, separated by blank lines.
+- Logging: `[LoggerMessage]` partial methods, not direct `Logger.LogX` calls. In a `.razor` file the
+  method must be `static` and take the `ILogger` as a parameter, because `@inject` makes a property.
 - Razor: one component per file. Put styles in a `.razor.css` next to the component;
   only truly global styles go in `wwwroot/app.css`.
 - Accessibility: real `<button>`, `<a>`, `<label>`/`<input>` elements; visible focus;

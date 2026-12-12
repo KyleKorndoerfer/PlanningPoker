@@ -7,3 +7,8 @@ param appName = 'planningpoker-changeme'
 param skuName = 'B1'
 param dotnetVersion = '11.0'
 param extraAppSettings = {}
+param telemetryRetentionDays = 30
+param telemetryDailyCapGb = '0.15'
+
+// Set ALERT_EMAIL in your shell before deploying to get exception alerts; it stays out of the repo.
+param alertEmail = readEnvironmentVariable('ALERT_EMAIL', '')

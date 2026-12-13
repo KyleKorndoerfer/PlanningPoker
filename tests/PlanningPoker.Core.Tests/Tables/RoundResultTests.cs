@@ -85,4 +85,47 @@ public class RoundResultTests
     {
         Assert.Equal(expected, Fib(labels).Agreement);
     }
+
+    [Fact]
+    public void Matching_cards_from_everyone_are_unanimous()
+    {
+        var result = Fib("5", "5", "5");
+
+        Assert.True(result.IsUnanimous);
+    }
+
+    [Fact]
+    public void Matching_TShirt_sizes_are_unanimous()
+    {
+        var result = Shirt("M", "M");
+
+        Assert.True(result.IsUnanimous);
+    }
+
+    [Fact]
+    public void An_unsure_card_stops_unanimity_but_not_consensus()
+    {
+        var result = Fib("5", "5", "?");
+
+        Assert.Equal(Agreement.Consensus, result.Agreement);
+        Assert.False(result.IsUnanimous);
+    }
+
+    [Fact]
+    public void A_single_card_is_not_unanimous()
+    {
+        var result = Fib("8");
+
+        Assert.Equal(Agreement.Consensus, result.Agreement);
+        Assert.False(result.IsUnanimous);
+    }
+
+    [Theory]
+    [InlineData("5", "8")]
+    [InlineData("3", "13")]
+    [InlineData("?", "?")]
+    public void Different_or_only_unsure_cards_are_not_unanimous(params string[] labels)
+    {
+        Assert.False(Fib(labels).IsUnanimous);
+    }
 }

@@ -14,6 +14,20 @@
     }
     else if (View.Result is { } result)
     {
+        @if (result.IsUnanimous)
+        {
+            <div class="jackpot" aria-hidden="true">
+                <span class="rays"></span>
+                <svg class="burst-star" viewBox="0 0 100 100" focusable="false">
+                    <polygon points="50,4 61,37 96,37 68,58 79,92 50,71 21,92 32,58 4,37 39,37" />
+                </svg>
+                @for (var i = 1; i <= 8; i++)
+                {
+                    <span class="sparkle s@(i)"></span>
+                }
+            </div>
+        }
+
         <div class="stats">
             <div>
                 <p class="stat-label">@(result.Average is null ? "Most common" : "Average")</p>
@@ -24,9 +38,21 @@
                 <p class="stat-value suggested">@(result.Suggested?.Label ?? "–")</p>
             </div>
         </div>
-        <p class="verdict">@Verdict(result.Agreement)</p>
+        @if (result.IsUnanimous)
+        {
+            <p class="verdict jackpot-banner">
+                <svg class="verdict-star" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                    <polygon points="50,4 61,37 96,37 68,58 79,92 50,71 21,92 32,58 4,37 39,37" />
+                </svg>
+                <span><strong>Jackpot!</strong> Everyone played @result.Counts[0].Card.Label.</span>
+            </p>
+        }
+        else
+        {
+            <p class="verdict">@Verdict(result.Agreement)</p>
+        }
 
-        <ul class="chips" aria-label="Cards played">
+        <ul class="chips @(result.IsUnanimous ? "golden" : null)" aria-label="Cards played">
             @foreach (var count in result.Counts)
             {
                 <li>

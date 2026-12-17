@@ -127,3 +127,140 @@ p {
     border-radius: 8px;
     font-size: 13px;
 }
+
+/* Unanimous reveal (every player played the same card, no "?"): a gold star bursts out
+   behind the results with sparkles, the verdict becomes a "Jackpot!" banner with a small
+   star that stays, and the chip stack glows gold. Pure CSS; it plays once per render. */
+
+.jackpot {
+    position: absolute;
+    left: 50%;
+    top: 34%;
+    width: 0;
+    height: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.rays,
+.burst-star,
+.sparkle {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.rays {
+    width: 320px;
+    height: 320px;
+    margin: -160px 0 0 -160px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(rgba(245, 220, 154, .55) 0deg 7deg, transparent 7deg 30deg);
+    mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+    opacity: 0;
+    animation: rays-burst 2s ease-out forwards;
+}
+
+.burst-star {
+    width: 120px;
+    height: 120px;
+    margin: -60px 0 0 -60px;
+    fill: var(--gold);
+    stroke: var(--gold-light);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 12px rgba(245, 220, 154, .9));
+    opacity: 0;
+    animation: star-burst 2s cubic-bezier(.2, .9, .3, 1.2) forwards;
+}
+
+.sparkle {
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    background: var(--gold-light);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    opacity: 0;
+    animation: sparkle-fly 1.6s ease-out .15s forwards;
+}
+
+.s1 { --dx: 0px; --dy: -130px; }
+.s2 { --dx: 95px; --dy: -90px; }
+.s3 { --dx: 140px; --dy: 0px; }
+.s4 { --dx: 95px; --dy: 85px; animation-delay: .3s; }
+.s5 { --dx: 0px; --dy: 120px; }
+.s6 { --dx: -95px; --dy: 85px; animation-delay: .3s; }
+.s7 { --dx: -140px; --dy: 0px; }
+.s8 { --dx: -95px; --dy: -90px; animation-delay: .25s; }
+
+.jackpot-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    color: var(--gold-ink);
+    background: var(--gold);
+    box-shadow: 0 3px 0 var(--gold-shadow), 0 0 18px rgba(245, 220, 154, .6);
+    padding: 5px 14px;
+    animation: banner-pop .5s cubic-bezier(.2, .9, .3, 1.4) .2s both;
+}
+
+.jackpot-banner strong {
+    font-family: var(--font-display);
+    letter-spacing: .5px;
+}
+
+.verdict-star {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: var(--burgundy);
+    animation: banner-pop .4s ease-out 1.6s both;
+}
+
+.golden .chip {
+    animation: chip-glow 2s ease-out both;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 10px 2px rgba(245, 220, 154, .75);
+    border-color: var(--gold-light);
+}
+
+@keyframes rays-burst {
+    0% { opacity: 0; transform: scale(.2) rotate(0deg); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.15) rotate(40deg); }
+}
+
+@keyframes star-burst {
+    0% { opacity: 0; transform: scale(0) rotate(-90deg); }
+    35% { opacity: 1; transform: scale(1.2) rotate(0deg); }
+    70% { opacity: 1; transform: scale(1) rotate(8deg); }
+    100% { opacity: 0; transform: scale(1.4) rotate(15deg); }
+}
+
+@keyframes sparkle-fly {
+    0% { opacity: 0; transform: translate(0, 0) scale(.4); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(90deg); }
+}
+
+@keyframes banner-pop {
+    0% { opacity: 0; transform: scale(.6); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes chip-glow {
+    0%, 50% { box-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 18px 6px rgba(245, 220, 154, .95); }
+    25%, 75% { box-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 6px 1px rgba(245, 220, 154, .5); }
+    100% { box-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 10px 2px rgba(245, 220, 154, .75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jackpot {
+        display: none;
+    }
+
+    .jackpot-banner,
+    .verdict-star,
+    .golden .chip {
+        animation: none;
+    }
+}

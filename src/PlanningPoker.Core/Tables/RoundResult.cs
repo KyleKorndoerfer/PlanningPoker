@@ -39,6 +39,13 @@ public sealed class RoundResult
 
     public Agreement Agreement { get; }
 
+    /// <summary>
+    /// True when at least two players played and every card is the same, with no "?" cards.
+    /// The table celebrates this; <see cref="Agreement.Consensus"/> alone ignores "?" and allows one voter.
+    /// </summary>
+    public bool IsUnanimous =>
+        Agreement == Agreement.Consensus && CardsPlayed >= 2 && Counts.All(c => !c.Card.IsUnsure);
+
     /// <summary>Total number of cards played, "?" included.</summary>
     public int CardsPlayed => Counts.Sum(c => c.Count);
 

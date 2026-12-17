@@ -47,3 +47,18 @@
     border-top: 1px solid var(--panel-border);
     padding-top: 16px;
 }
+
+/* Each pack button shows its first avatar beside the pack name. */
+.pack-group button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.pack-sample {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--panel-border);
+}

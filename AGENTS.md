@@ -85,7 +85,7 @@ src/
 tests/
   PlanningPoker.Core.Tests/     Unit tests for PlanningPoker.Core, mirroring its folders
 tools/
-  avatars/                      Avatar art generator for the default pack; see tools/avatars/README.md
+  avatars/                      Avatar art generators (casino regulars, poker dogs); see tools/avatars/README.md
 ```
 
 `tools/` holds developer utilities that are not part of the solution build. Each folder has its own
@@ -115,8 +115,10 @@ README; for the avatar art, read [tools/avatars/README.md](tools/avatars/README.
   passes it to `Routes`, which cascades a `CurrentPlayer` to every page. There is no sign-in:
   a new browser or cleared cookies means a new player. Never put the id in markup or URLs.
 - **Avatars.** `builder.AddAvatarCatalog()` reads `wwwroot/avatars/packs.json` once at startup into
-  the `AvatarCatalog` singleton; a missing or invalid manifest stops the app there. Every table
-  gets the default pack when it opens (choosing a pack per table is a later feature). Seats store
+  the `AvatarCatalog` singleton; a missing or invalid manifest stops the app there. Whoever opens
+  a table picks its pack in the lobby (`Home` lists `AvatarCatalog.Packs` in manifest order when
+  there is more than one, preselecting the default), and everyone at that table picks from that
+  pack; an unknown pack id falls back to the default. Seats store
   only an avatar id; `TableView` resolves it to `SeatView.AvatarUrl` on the server, and
   `AvatarCatalog` is the only code that builds avatar URLs. `SeatAvatar` always draws the
   initials and lays the image on top; an image that fails to load is removed (`@onerror`), so the

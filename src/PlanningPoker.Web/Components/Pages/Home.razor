@@ -1,5 +1,6 @@
 @page "/"
 @inject TableService Tables
+@inject AvatarCatalog Avatars
 @inject NavigationManager Navigation
 
 <PageTitle>Planning Poker Table</PageTitle>
@@ -28,6 +29,21 @@
                             @onclick="() => deckType = deck.Type">@deck.DisplayName @DeckRange(deck)</button>
                 }
             </div>
+
+            @if (Avatars.Packs.Count > 1)
+            {
+                <span class="label" id="packLabel">Avatars</span>
+                <div class="toggle-group pack-group" role="group" aria-labelledby="packLabel">
+                    @foreach (var pack in Avatars.Packs)
+                    {
+                        <button type="button" aria-pressed="@(IsChosen(pack) ? "true" : "false")"
+                                @onclick="() => packId = pack.Id">
+                            <img class="pack-sample" src="@Avatars.UrlFor(pack, pack.Avatars[0])" alt="" />
+                            @pack.Name
+                        </button>
+                    }
+                </div>
+            }
 
             @if (openError is not null)
             {
@@ -64,9 +80,13 @@
 
     private string tableName = "Sprint refinement";
     private DeckType deckType = DeckType.Fibonacci;
+    private string? packId;
     private string? roomCode;
     private string? openError;
     private string? joinError;
+
+    // No choice yet means the default pack.
+    private bool IsChosen(AvatarPack pack) => pack.Id == (packId ?? Avatars.Default.Id);
 
     private static string DeckRange(Deck deck) =>
         $"{deck.Cards[0].Label}–{deck.Cards.Last(c => !c.IsUnsure).Label}";
@@ -76,7 +96,7 @@
         openError = null;
         try
         {
-            var code = Tables.Open(tableName, deckType, Player.Id);
+            var code = Tables.Open(tableName, deckType, Player.Id, packId);
             Navigation.NavigateTo($"/t/{code}");
         }
         catch (TableRuleException ex)

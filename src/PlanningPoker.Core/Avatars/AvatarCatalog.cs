@@ -15,7 +15,8 @@ public sealed class AvatarCatalog
         ReadCommentHandling = JsonCommentHandling.Skip,
     };
 
-    private readonly Dictionary<string, AvatarPack> _packs;
+    // Keyed by pack id for lookups; keeps the manifest's order for Packs.
+    private readonly OrderedDictionary<string, AvatarPack> _packs;
     private readonly string _baseUrl;
 
     /// <summary>
@@ -29,7 +30,7 @@ public sealed class AvatarCatalog
         ArgumentNullException.ThrowIfNull(baseUrl);
 
         _baseUrl = baseUrl.TrimEnd('/');
-        _packs = new Dictionary<string, AvatarPack>(StringComparer.Ordinal);
+        _packs = new OrderedDictionary<string, AvatarPack>(StringComparer.Ordinal);
         foreach (AvatarPack pack in packs)
         {
             Validate(pack);
@@ -46,7 +47,8 @@ public sealed class AvatarCatalog
     /// <summary>The pack a new table uses.</summary>
     public AvatarPack Default { get; }
 
-    public IReadOnlyCollection<AvatarPack> Packs => _packs.Values;
+    /// <summary>Every pack, in the order the manifest lists them (the order the lobby offers them in).</summary>
+    public IReadOnlyList<AvatarPack> Packs => _packs.Values;
 
     /// <summary>Reads a catalog from the text of a <c>packs.json</c> manifest.</summary>
     public static AvatarCatalog FromJson(string json, string baseUrl)

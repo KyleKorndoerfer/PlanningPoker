@@ -32,6 +32,26 @@
         { "id": "23", "file": "23.svg" },
         { "id": "24", "file": "24.svg" }
       ]
+    },
+    {
+      "id": "poker-dogs",
+      "name": "Poker dogs",
+      "folder": "poker-dogs",
+      "attribution": null,
+      "avatars": [
+        { "id": "golden-retriever", "file": "golden-retriever.svg" },
+        { "id": "labrador", "file": "labrador.svg" },
+        { "id": "beagle", "file": "beagle.svg" },
+        { "id": "german-shepherd", "file": "german-shepherd.svg" },
+        { "id": "bulldog", "file": "bulldog.svg" },
+        { "id": "pug", "file": "pug.svg" },
+        { "id": "dalmatian", "file": "dalmatian.svg" },
+        { "id": "husky", "file": "husky.svg" },
+        { "id": "corgi", "file": "corgi.svg" },
+        { "id": "poodle", "file": "poodle.svg" },
+        { "id": "boxer", "file": "boxer.svg" },
+        { "id": "dachshund", "file": "dachshund.svg" }
+      ]
     }
   ]
 }

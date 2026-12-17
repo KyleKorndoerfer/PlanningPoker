@@ -45,6 +45,14 @@ public class AvatarCatalogTests
     }
 
     [Fact]
+    public void Packs_keep_the_manifest_order()
+    {
+        var catalog = AvatarCatalog.FromJson(Manifest, "/avatars");
+
+        Assert.Equal(["casino-regulars", "holiday"], catalog.Packs.Select(p => p.Id));
+    }
+
+    [Fact]
     public void FromJson_reads_the_attribution()
     {
         var catalog = AvatarCatalog.FromJson(Manifest, "/avatars");
@@ -176,6 +184,7 @@ public class AvatarCatalogTests
 
         Assert.Equal("casino-regulars", catalog.Default.Id);
         Assert.Equal(24, catalog.Default.Avatars.Count);
+        Assert.Equal(12, catalog.Find("poker-dogs")?.Avatars.Count);
         Assert.All(
             catalog.Packs.SelectMany(p => p.Avatars.Select(a => Path.Combine(wwwroot, "avatars", p.Folder, a.File))),
             path => Assert.True(File.Exists(path), $"Missing avatar image {path}"));

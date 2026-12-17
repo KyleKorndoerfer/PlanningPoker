@@ -34,9 +34,15 @@ public sealed class TableService
 
     public int OpenTableCount => _rooms.Count;
 
-    /// <summary>Opens a table with the default avatar pack and returns its room code. The caller becomes the dealer.</summary>
-    public string Open(string name, DeckType deckType, Guid dealerId)
+    /// <summary>
+    /// Opens a table and returns its room code. The caller becomes the dealer. Everyone at the table
+    /// picks from the avatar pack <paramref name="avatarPackId"/>; the default pack is used when it is
+    /// null or not in the catalog.
+    /// </summary>
+    public string Open(string name, DeckType deckType, Guid dealerId, string? avatarPackId = null)
     {
+        var pack = _avatars.Find(avatarPackId) ?? _avatars.Default;
+
         if (_rooms.Count >= MaxOpenTables)
         {
             throw new TableRuleException("The casino is full right now. Try again in a little while.");
@@ -45,7 +51,7 @@ public sealed class TableService
         while (true)
         {
             var code = RoomCode.Generate();
-            var table = Table.Open(code, name, deckType, dealerId, _avatars.Default);
+            var table = Table.Open(code, name, deckType, dealerId, pack);
             if (_rooms.TryAdd(code, new Room(table, _time.GetUtcNow())))
             {
                 return code;

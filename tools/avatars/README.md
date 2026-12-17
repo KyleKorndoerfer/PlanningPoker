@@ -67,10 +67,52 @@ waistcoat colour 6 times, the hair colours are spread out, and 7 busts have bear
 4. Keep the avatar ids stable. Players' last choice is remembered as `packId/avatarId`, so
    renumbering busts changes what returning players see.
 
+## Poker dogs generator
+
+[`PokerDogs.cs`](PokerDogs.cs) draws the 12 dog busts of the "Poker dogs" pack. It is run the
+same way and writes `<breed>.svg` files to `src/PlanningPoker.Web/wwwroot/avatars/poker-dogs/`:
+
+```bash
+dotnet run tools/avatars/PokerDogs.cs
+```
+
+The art is original to this repository, so the pack needs no attribution. It plays on the old
+"dogs playing poker" paintings with a few card-table props, but copies none of them.
+
+Each dog wears the casino regulars' shirt, waistcoat and gold bow tie in the same `viewBox`, so
+both packs look the same size at a seat. A dog is drawn back to front from shared parts:
+
+1. Pointed ears, when the breed has them (they sit behind the head).
+2. Shirt, waistcoat, buttons, a furry neck (with an optional light chest bib) and the bow tie.
+3. The head, then breed markings: a blaze down the face, a saddle or mask, spots or brows.
+4. The muzzle, then floppy, folded or rose ears, which hang in front of the head.
+5. Eyes with a white catch-light, the nose, and a "w" mouth, with a tongue when it is open.
+6. A prop: a green dealer's visor, a cigar, or an ace of hearts.
+
+Ears are drawn for the left side only; `Both` mirrors them for the right.
+
+| Avatar id | Ears | Markings | Prop |
+| --- | --- | --- | --- |
+| `golden-retriever` | floppy | light muzzle | visor |
+| `labrador` | floppy | black coat, brown eyes | cigar |
+| `beagle` | long floppy | white blaze, muzzle and bib | |
+| `german-shepherd` | tall pointed | black saddle and muzzle patch | |
+| `bulldog` | rose | wide jowls, underbite | ace |
+| `pug` | folded | black mask, forehead wrinkles | |
+| `dalmatian` | floppy, spotted | spots, eye patch | visor |
+| `husky` | pointed | white face mask, blue eyes | |
+| `corgi` | tall pointed | white blaze, muzzle and bib | cigar |
+| `poodle` | curly | curly topknot with a red bow | |
+| `boxer` | folded | black mask, white blaze | |
+| `dachshund` | long floppy | long snout, light brows | ace |
+
+The avatar ids are the breed names, so add a new breed under a new id rather than renaming one.
+
 ## Adding another pack
 
 A pack is a folder under `src/PlanningPoker.Web/wwwroot/avatars/` plus an entry in
-`packs.json`. `defaultPack` names the pack every new table uses. Each pack entry has:
+`packs.json`. Whoever opens a table picks one of the packs in the lobby, in the order
+`packs.json` lists them; `defaultPack` names the one that is preselected. Each pack entry has:
 
 | Field | Meaning |
 | --- | --- |

@@ -399,6 +399,39 @@ public class TableServiceTests
     }
 
     [Fact]
+    public void Open_uses_the_avatar_pack_the_dealer_chose()
+    {
+        var service = new TableService(_time, TestAvatars.TwoPacks);
+        var code = service.Open("Dog table", DeckType.Fibonacci, Dealer, "dogs");
+
+        service.Sit(code, Maya, "Maya", "beagle");
+
+        var view = service.View(code, Dealer)!;
+        Assert.Same(TestAvatars.Dogs, view.AvatarPack);
+        Assert.Equal("/avatars/dogs/beagle.svg", view.Seats.Single(s => s.Name == "Maya").AvatarUrl);
+    }
+
+    [Fact]
+    public void Avatars_from_another_pack_are_refused()
+    {
+        var service = new TableService(_time, TestAvatars.TwoPacks);
+        var code = service.Open("Dog table", DeckType.Fibonacci, Dealer, "dogs");
+
+        Assert.Throws<TableRuleException>(() => service.Sit(code, Maya, "Maya", "01"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("no-such-pack")]
+    public void Open_without_a_known_pack_uses_the_default(string? packId)
+    {
+        var service = new TableService(_time, TestAvatars.TwoPacks);
+        var code = service.Open("Table", DeckType.Fibonacci, Dealer, packId);
+
+        Assert.Same(TestAvatars.Regulars, service.View(code, Dealer)!.AvatarPack);
+    }
+
+    [Fact]
     public void View_resolves_avatar_urls_and_shows_initials_otherwise()
     {
         _service.Sit(_code, Maya, "Maya", "02");

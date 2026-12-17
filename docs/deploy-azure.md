@@ -155,7 +155,7 @@ curl "https://$APP.azurewebsites.net/healthz"    # prints Healthy
 
 **PowerShell:**
 
-``powershell
+```powershell
 Invoke-RestMethod -Uri "https://${APP}.azurewebsites.net/healthz"    # prints Healthy
 ```
 

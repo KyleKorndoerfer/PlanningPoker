@@ -9,8 +9,6 @@ Closes #<!-- issue_number -->
 <!-- A short list of the main changes. Mention anything reviewers should look at closely,
      and add screenshots for visible UI changes. -->
 
--
-
 ## Checklist
 
 - [ ] The title describes the change in plain words; it is not just the branch name
